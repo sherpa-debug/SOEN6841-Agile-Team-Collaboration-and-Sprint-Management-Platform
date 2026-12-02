@@ -1,81 +1,99 @@
 # SprintProof
 
-**Agile Team Collaboration & Sprint Management Platform**
+**Agile Team Collaboration & Sprint Management Platform** · SOEN 6841, Fall 2026
 
-## Project Vision
+Student teams plan their sprints on a board, and SprintProof shows each member's contribution with
+evidence: tasks, GitHub commits and pull requests linked by task key, rubric coverage, AI use and peer
+check-ins. Every number opens the items behind it, and TAs get a read-only view. It shows evidence for
+human judgement, never one score.
 
-**SprintProof** is a project planning and feasibility platform designed to help software teams organize requirements, coordinate work, and manage Agile sprints. The platform will turn stakeholder needs into traceable, prioritized components and give teams a clear view of sprint progress.
+**Live app:** https://sherpa-debug.github.io/SOEN6841-Agile-Team-Collaboration-and-Sprint-Management-Platform/
+(demo mode, see [Try it](#try-it-in-one-minute-demo-mode))
 
+## Try it in one minute (demo mode)
 
+When no API server is reachable (for example on the live GitHub Pages site), the app runs in **demo
+mode**: it shows our own project, with each task's real status, a snapshot of this repository's commits
+and pull requests, and the AI uses from [`AI_LOG.md`](AI_LOG.md). Changes stay in your browser.
 
-## Run the Project Locally
+1. Click **Sign in with GitHub** (no real sign-in in demo mode).
+2. Enter a code:
 
-### Prerequisites
+| Code | Opens |
+|---|---|
+| `SPRINT1` | SprintProof Team, as a student (can edit) |
+| `ALPHA24` | Team Alpha, as a student (can edit) |
+| `TA6841` | Every team, as a TA (read-only, FR7) |
+| `PROF6841` | Every team, as an instructor (read-only, FR7) |
 
-- Node.js 20 or later
-- npm 10 or later
-- Git
+3. Try the **Board** (open a task, move it, tag rubric criteria, log AI use, create a sprint), the
+   **Dashboard** (click any number) and the **Check-in**.
 
-### 1. Clone the repository
+## Features and requirements
+
+| ID | Requirement (from D3) | Priority | Where in the app | Test |
+|---:|---|---|---|---|
+| FR1 | Sign in with GitHub and join a team with an invite code | Must | Sign-in screen, team invites (`server/src/routes/auth.js`) | server auth tests |
+| FR2 | Create, assign, estimate and move tasks on a sprint board; each task gets a key such as SP-12 | Must | Board, task panel, New task, New sprint | T2 |
+| FR3 | Tag tasks with the course's rubric criteria, entered once at setup | Must | Rubric coverage bar, Edit rubric, task panel | T3 |
+| FR4 | Link commits and PRs to tasks by the key in the branch, message or title; list the rest as unlinked work | Must | GitHub sync (`server/src/sync/`), Linked work, Unlinked work | T4, T13 |
+| FR5 | Show each member's measures per sprint side by side, never as one score | Must | Dashboard | T5 |
+| FR6 | Log AI use on a task: tool, purpose, and how it was checked | Must | AI log in the task panel | T6 |
+| FR7 | Read-only view of every team for instructors and TAs | Should | Read-only mode, access rules (`client/src/lib/access.js`) | T7 |
+| FR8 | Each member rates each teammate once per sprint, with a comment | Should | Check-in | T8 |
+| FR9 | Flag a member's late-work share (last 20% of the sprint) | Could | Dashboard, "late burst" | T9 |
+
+| ID | Quality | Target | Test |
+|---:|---|---|---|
+| NFR1 | Setup time | A team creates its team, links its repository and invites members in 10 minutes or less | SP-15 usability session |
+| NFR2 | Timeliness | A pushed commit appears, linked, within 15 minutes (sync every 10 minutes); the dashboard loads in 3 seconds or less with 500 commits | T11 |
+| NFR3 | Access control | The API checks the role on every request; students reach only their own team; TAs and instructors are read-only; GitHub tokens never reach the browser | T7, T12 |
+| NFR4 | Reliability | After downtime, the sync catches up with no missing or duplicate commits | T13 |
+| NFR5 | Explainability | Every dashboard number opens the tasks, commits and check-ins behind it, and the counts match | T14 |
+
+## Architecture
+
+```mermaid
+flowchart LR
+  B["Browser: React app (client/)"] -- "REST, signed session cookie" --> A["Express API (server/)"]
+  A --> D[("PostgreSQL")]
+  A -- "OAuth sign-in" --> G["GitHub"]
+  S["GitHub sync, every 10 min (server/src/sync/)"] -- "commits and PRs" --> G
+  S --> D
+  B -. "no API reachable: demo mode" .-> L[("Browser storage and repository snapshot")]
+```
+
+1. **Students add their work** in the web app: tasks, rubric tags, AI use and peer check-ins.
+2. **The sync job collects work from GitHub** every 10 minutes and catches up after downtime.
+3. **Each commit is linked to its task** by a key such as `SP-12` in the branch, message or title;
+   the rest goes to "unlinked work".
+4. **The dashboard counts** each member's measures for the sprint from the saved data, with the same
+   rules as `client/src/lib/contribution.js`.
+5. **Instructors and TAs check the evidence** in the same screens, read-only.
+
+After a real sign-in, every screen loads the team from the API and sends each change to it
+(`client/src/lib/teamApi.js`); the routes are listed in [`docs/data-api.md`](docs/data-api.md).
+
+### Repository layout
+
+| Path | Contents |
+|---|---|
+| `client/` | React + Vite front end: screens in `src/components/`, logic and tests in `src/lib/`, demo data in `src/data/` |
+| `server/` | Express API, PostgreSQL schema (`db/`), GitHub sync (`src/sync/`), tests (`test/`) |
+| `docs/data-api.md` | The data routes the screens call, and the database changes they need |
+| `AI_LOG.md` | Every use of AI in the project: what it did, how we checked it, what we changed |
+| `.github/workflows/` | CI, GitHub Pages and Netlify deploys |
+
+## Run it locally
+
+You need Node.js 20 or later, npm 10 or later and Git.
 
 ```bash
 git clone https://github.com/sherpa-debug/SOEN6841-Agile-Team-Collaboration-and-Sprint-Management-Platform.git
 cd SOEN6841-Agile-Team-Collaboration-and-Sprint-Management-Platform
 ```
 
-### 2. Install client dependencies
-
-```bash
-cd client
-npm ci
-```
-
-### 3. Configure GitHub OAuth and PostgreSQL
-
-Create a GitHub OAuth App with this callback URL:
-
-```text
-http://localhost:5173/api/auth/callback
-```
-
-Follow [`server/README.md`](server/README.md) to create the database and configure `server/.env`. Set a random `SESSION_SECRET` of at least 32 characters. Keep the GitHub client secret and session key on the server; never use client-side `VITE_` variables for secrets.
-
-### 4. Start the API and frontend
-
-In one terminal, run the API from `server/`:
-
-```bash
-cd server
-npm ci
-npm run dev
-```
-
-Open the local URL shown by Vite in a browser, usually:
-
-```text
-http://localhost:5173
-```
-
-To use the app immediately without GitHub credentials, leave `VITE_GITHUB_CLIENT_ID` unset. In demo mode, the GitHub sign-in button creates a local demo session. Then enter one of these invite codes:
-
-- `ALPHA24` — joins Team Alpha
-- `SPRINT1` — joins SprintProof Team
-
-Demo staff codes (read-only over every team, FR7): `TA6841` signs in as a TA and `PROF6841` as an instructor. Staff can open the board, dashboard and task details, but cannot create, edit, move or delete anything. These codes and the role checks in `client/src/lib/access.js` are a browser-side stand-in; the API must repeat the same checks (NFR3).
-
-### Start the API
-
-In another terminal, run the backend from `server/` using the setup steps in [`server/README.md`](server/README.md). The API currently provides health checks only; resource endpoints and server-side authorization are still to be implemented.
-
-### Optional: Enable GitHub OAuth
-
-Create a GitHub OAuth App and set its authorization callback URL to:
-
-```text
-http://localhost:5173/auth/callback
-```
-
-In another terminal, run the client from `client/`:
+### Front end only (demo mode)
 
 ```bash
 cd client
@@ -83,146 +101,77 @@ npm ci
 npm run dev
 ```
 
-Create `client/.env.local`:
+Open http://localhost:5173 and follow [Try it](#try-it-in-one-minute-demo-mode).
 
-```env
-VITE_GITHUB_CLIENT_ID=your_github_o_client_id
-```
+### Full app (GitHub sign-in, database, sync)
 
-Restart the Vite development server after changing environment variables.
+1. Create a PostgreSQL database and its tables, from the repository root:
+   ```bash
+   psql -d sprintproof -f server/db/schema.sql
+   psql -d sprintproof -f server/db/sync_state.sql
+   ```
+2. Create a [GitHub OAuth App](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app)
+   with the callback URL `http://localhost:5173/api/auth/callback`.
+3. In `server/`, copy `.env.example` to `.env` and fill it in:
 
-### Available commands
+   | Setting | Purpose |
+   |---|---|
+   | `DATABASE_URL` | PostgreSQL connection |
+   | `OAUTH_CLIENT_ID`, `OAUTH_CLIENT_SECRET` | The GitHub OAuth App |
+   | `SESSION_SECRET` | At least 32 random characters, to sign the session cookie |
+   | `APP_ORIGIN`, `CLIENT_ORIGIN` | `http://localhost:5173` |
+   | `GITHUB_TOKEN` | Optional: turns on the GitHub sync |
 
-Run these commands from the `client` directory:
+   Secrets stay on the server: never put them in a `VITE_` variable.
+4. Start the API, then the front end, in two terminals:
+   ```bash
+   cd server && npm ci && npm run dev
+   cd client && npm ci && npm run dev
+   ```
+   Vite forwards `/api` to the API on port 3000. More details: [`server/README.md`](server/README.md).
 
-| Command | Purpose |
+### Commands
+
+| Folder | Command | Purpose |
+|---|---|---|
+| `client/` | `npm run dev` | Start the front end |
+| `client/` | `npm test` | Run the Vitest tests |
+| `client/` | `npm run lint` | Run ESLint |
+| `client/` | `npm run build` | Production build in `client/dist` |
+| `client/` | `npm run snapshot` | Refresh demo mode's snapshot of the repository's commits and PRs (run `git pull` first) |
+| `server/` | `npm run dev` | Start the API, restarting on changes |
+| `server/` | `npm test` | Run the API tests (Node's test runner) |
+
+## Tests, CI and deployment
+
+- **Tests:** the front end has 129 automated checks (Vitest) and the server 46 (Node's test runner), covering the D3 tests listed above.
+- **CI** (`.github/workflows/ci.yml`): every push and pull request runs lint, the front-end tests and
+  build, and the server tests. A red check means do not merge.
+- **GitHub Pages** (`.github/workflows/pages.yml`): every push to `main` publishes the front end to the
+  live link above. With no API behind it, it runs in demo mode.
+- **Netlify** (`.github/workflows/deploy.yml`, `netlify.toml`): deploys the front end and the API as a
+  Netlify Function. It needs the `NETLIFY_AUTH_TOKEN` and `NETLIFY_SITE_ID` repository secrets, and the
+  server settings above in Netlify's environment.
+
+## How we work
+
+- **Task keys:** every branch, commit and pull request names its task, such as `SP-12 add chart`, so
+  the work links to the task (FR4). Work without a key shows up as "unlinked work".
+- **Branches and pull requests:** keep `main` stable. Work on your own branch, push it, open a pull
+  request, wait for the green CI check and a teammate's review, then merge.
+  ```bash
+  git checkout main
+  git pull origin main
+  git checkout -b SP-12-short-description
+  ```
+- **AI use:** every use of AI gets a row in [`AI_LOG.md`](AI_LOG.md) on the same day: what it did,
+  how we checked it, and what we changed or decided.
+
+## Team
+
+| Member | Role |
 |---|---|
-| `npm run dev` | Start the local development server |
-| `npm test` | Run the Vitest test suite |
-| `npm run build` | Create a production build in `client/dist` |
-| `npm run lint` | Run ESLint |
-| `npm run preview` | Preview the production build locally |
-
-## CI and Deployment (SP-5)
-
-- **CI** (`.github/workflows/ci.yml`): every push and pull request runs `npm ci`, `npm run lint`, `npm test` and `npm run build` in `client/`. A red check means do not merge.
-- **Deploy** (`.github/workflows/deploy.yml`, free Netlify plan): every push to `main` runs `npm ci`, `npm test` and `npm run build` in `client/`, then publishes `client/dist` to Netlify with the Netlify CLI. Netlify's own Git builds are stopped, because Netlify blocks builds from contributors who are not verified team members on the free plan. You can also run the workflow by hand from the **Actions** tab (**Deploy → Run workflow**). A failing test stops the deploy, so a broken build never goes live.
-- **Deploy setup** (once, by the repository owner): create a Netlify personal access token (Netlify **User settings → Applications**) and add two repository **secrets** under **Settings → Secrets and variables → Actions**: `NETLIFY_AUTH_TOKEN` (the token) and `NETLIFY_SITE_ID` (the Netlify site ID). `netlify.toml` keeps the site's redirect rule for single-page routes such as `/auth/callback`.
-- **GitHub sign-in on the deployed app** (optional): add a repository **variable** (not a secret) named `VITE_GITHUB_CLIENT_ID` under **Settings → Secrets and variables → Actions → Variables**, and set the OAuth callback URL to `<deployed address>/auth/callback`. The deploy workflow passes it into the build. Without it the deployed app runs in demo mode.
-- **Seeded demo team**: Team Alpha (4 members, 2 sprints, 15 tasks, sample commits and AI entries) lives in `client/src/data/`; `sampleData.test.js` fails if the seed becomes inconsistent.
-
-## Technology Stack
-
-The frontend uses React and Vite. The backend has an Express API skeleton and a PostgreSQL starter schema; resource endpoints and server-side authorization remain to be implemented.
-
-| Area | Status |
-|---|---|
-| Frontend | React + Vite responsive web app |
-| Backend | Express REST API skeleton |
-| Database | PostgreSQL (`server/db/schema.sql`) |
-| Authentication | GitHub sign-in; API authorization pending |
-| Project Management | Agile sprint workflow |
-
-Apply the starter schema to an existing PostgreSQL database from the repository root with `psql -d your_database_name -f server/db/schema.sql`.
-
-##  Components and Data Flow
-SprintProof is one web app. Students and instructors use it in a browser, and behind it run an API, a contribution engine, a sync job, and a database.
-
-1. Students add their work. In the web app, team members create tasks, tag them with rubric criteria, note any AI use, and complete peer check-ins.
-2. The app collects work from GitHub. The sync job regularly asks GitHub for new commits and pull requests, using each member’s own GitHub permission.
-3. Each commit is linked to its task. The sync job looks for a task key such as “SP-12” in the branch, message or title. It saves the commit under that task, or in an “unlinked work” list when no key matches.
-4. The numbers are kept up to date. The contribution engine recalculates each member’s numbers for the sprint from what is saved in the database.
-5. Instructors and TAs check the evidence. They see the same data in a read-only view, and every number opens the tasks and commits behind it.
-
-## Functional Requirements
-
-| ID | Requirement | Priority | Source |
-|---:|---|---|---|
-| FR1 | Sign in with GitHub and join a team with an invite code. | Must | D1: GitHub integration, set up in minutes |
-| FR2 | Create, assign, estimate (story points) and move tasks on a sprint board; each task gets a key such as SP-12. | Must | D1: sprint and backlog board |
-| FR3 | Members tag tasks with the course's rubric criteria, which the team enters once at setup. | Must | D1: task-to-rubric linking |
-| FR4 | Link commits and PRs to tasks by the key in the branch, message or title; list the rest as unlinked work. | Must | D1: commit and PR ingestion |
-| FR5 | Show each member's measures per sprint side by side (story points, linked commits and PRs, rubric-tagged tasks, AI entries, peer ratings), never as one score. | Must | D1: contribution dashboard |
-| FR6 | Log AI use on a task: tool, purpose, verified or not. | Must | D1: task-linked AI-usage log |
-| FR7 | Give instructors and TAs a read-only view of every team's board, rubric coverage and contributions; they cannot create, edit or delete anything. | Should | D1: instructor/TA dashboard |
-| FR8 | Each member rates each teammate once per sprint, with a comment. | Should | D1: short peer check-ins |
-| FR9 | Flag a member's late-work share (activity in the last 20% of the sprint). | Could | D1: burst work; II.D measure 6 |
-
-## Non-Functional Requirements
-
-| ID | Quality | Target |
-|---:|---|---|
-| NFR1 | Setup time | A team creates its team, links its repository and invites members in 10 minutes or less. |
-| NFR2 | Timeliness | A pushed commit appears, linked to its task, within 15 minutes (sync every 10 minutes); the dashboard loads in 3 seconds or less with 500 commits. |
-| NFR3 | Access control | The API checks the role on every request; students reach only their own team; TAs and instructors have read-only access and cannot write; GitHub tokens are encrypted at rest and never sent to the browser. |
-| NFR4 | Reliability | After downtime or host spin-down, the sync catches up with no missing or duplicate commits. |
-| NFR5 | Explainability | Every dashboard number opens the tasks, commits and check-ins behind it, and the counts match. |
-
-# Git Workflow
-
-## Goal
-
-Keep the `main` branch **clean and stable**, and reduce merge conflicts.
-
-## Rules
-
-### 1. Never work directly on `main`
-
-Each person must create and work on their **own branch**.
-
-```bash
-git checkout main
-git pull origin main
-git checkout -b our-name-task
-```
-
-
-### 2. Commit and push to your own branch
-
-Do your work, test it, then commit and push:
-
-```bash
-git add .
-git commit -m "Describe your changes"
-git push
-```
-
-### 3. Create a Pull Request
-
-When your work is complete:
-
-```text
-Your Branch → Pull Request → main
-```
-
-**Do not merge directly into `main` without a Pull Request.**
-
-### 4. Keep your branch updated
-
-Before creating a Pull Request, update your branch with the latest `main`:
-
-```bash
-git checkout main
-git pull origin main
-git checkout feature/your-branch
-git merge main
-```
-
-Resolve any conflicts **on your branch**, then push again.
-
-### 5. Review and merge
-
-After testing:
-
-1. Create a Pull Request.
-2. Ask another team member to review it.
-3. Fix any requested changes.
-4. Merge into `main`.
-
----
-
-## Golden Rule
-
-> **Work on your branch → Push → Pull Request → Review → Merge into `main`**
-
-**Keep `main` clean. Keep your branch focused. Update your branch regularly to reduce merge conflicts.**
+| Moncef (M1) | Design lead and Product Owner: front-end screens |
+| Ming (M2) | Back end and GitHub lead: API, database, sign-in |
+| Anusha (M3) | Scrum Master: CI and deployment, sync, tracking |
+| Tanzir (M4) | Analyst, risk and budget lead: contribution engine, access rules, testing |
