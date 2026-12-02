@@ -16,7 +16,7 @@ Ids may be numbers or strings (BIGINT): the client turns them into numbers. Send
 
 ```json
 {
-  "team": { "id": 3, "name": "SprintProof Team" },
+  "team": { "id": 3, "name": "SprintProof Team", "repo": "sherpa-debug/SOEN6841-Agile-Team-Collaboration-and-Sprint-Management-Platform" },
   "currentUserId": 11,
   "members": [{ "id": 11, "name": "Moncef", "login": "moncef-bhfn", "avatarUrl": null }],
   "sprints": [{ "id": 7, "number": 1, "start": "2026-11-09", "end": "2026-11-22" }],
@@ -58,6 +58,8 @@ Every team of the staff member's course; 403 for students. The All teams page th
 
 | Route | Body | Answer |
 |---|---|---|
+| `POST /api/teams` (exists) | add an optional `repo`: `{ name, repo }` | as today; saves `team.repo` |
+| `PATCH /api/teams/current` | `{ repo }` as `"owner/name"` (the client already cleans pasted links) | `{ team: { id, name, repo } }`. Students of the team only; 400 if it is not `owner/name`. The sync reads teams that have a `repo` |
 | `POST /api/sprints` | `{ start, end }` as `"YYYY-MM-DD"` | 201 `{ sprint }`, numbered one more than the team's last sprint. 400 if the dates overlap another sprint of the team or end before they start |
 | `POST /api/tasks` | `{ title, type, points, assigneeId, sprintId, status, criteria }` (no key) | 201 `{ task }`, with the next free key `SP-n` of the team |
 | `PATCH /api/tasks/:key` | only the changed fields, e.g. `{ "status": "done" }` or `{ "criteria": [1, 3] }` | `{ task }` |

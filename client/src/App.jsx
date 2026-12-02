@@ -7,17 +7,20 @@ import TaskPanel from './components/TaskPanel.jsx'
 import NewTaskDialog from './components/NewTaskDialog.jsx'
 import NewSprintDialog from './components/NewSprintDialog.jsx'
 import TeamsOverview from './components/TeamsOverview.jsx'
+import TeamSettingsDialog from './components/TeamSettingsDialog.jsx'
+import GettingStarted from './components/GettingStarted.jsx'
 import RubricDialog from './components/RubricDialog.jsx'
 import Dashboard from './components/Dashboard.jsx'
 import AuthGate from './components/AuthGate.jsx'
 import TeamInviteDialog from './components/TeamInviteDialog.jsx'
 import CheckIn from './components/CheckIn.jsx'
 import DrillDown from './components/DrillDown.jsx'
-import { DEMO_TEAMS, SAVED_DEMO_TEAM, demoTeamData, demoTeamName } from './data/demoTeams.js'
+import { DEMO_TEAMS, SAVED_DEMO_TEAM, demoTeamData, demoTeamName, demoTeamRepo } from './data/demoTeams.js'
 import { linkWork } from './lib/contribution.js'
 import { unlinkedInSprint, workCountsByTask, workForTask } from './lib/linkedWork.js'
 import { createTask, nextKey, saveTasks, updateTask } from './lib/tasks.js'
 import { createSprint, saveSprints } from './lib/sprints.js'
+import { setupSteps } from './lib/setup.js'
 import { apiRequest } from './lib/api.js'
 import { ALL_TEAMS, authorize } from './lib/access.js'
 import { DEMO_SESSION } from './lib/auth.js'
@@ -39,6 +42,7 @@ import {
   removeAiEntryOnServer,
   saveCheckinsOnServer,
   saveCriteriaOnServer,
+  saveTeamRepoOnServer,
   updateTaskOnServer,
 } from './lib/teamApi.js'
 import { DEMO_TEAM, TeamContext } from './teamContext.js'
@@ -91,6 +95,9 @@ export default function App() {
   const [demoSprints, setDemoSprints] = useState(firstDemo.sprints) // demo mode only
   const [demoWork, setDemoWork] = useState({ commits: firstDemo.commits, pullRequests: firstDemo.pullRequests })
   const [viewedTeamId, setViewedTeamId] = useState(teamFromAddress) // TA or instructor: the team opened
+  const [demoRepo, setDemoRepo] = useState(() => demoTeamRepo(SAVED_DEMO_TEAM)) // demo mode only
+  const [isTeamSettingsOpen, setIsTeamSettingsOpen] = useState(false) // "Team settings" window open?
+  const [hideSetup, setHideSetup] = useState(false) // "Set up your team" hidden for this visit
   // A real sign-in loads the team from the API: its members, sprints and synced commits and PRs
   const [serverTeam, setServerTeam] = useState(null) // { members, sprints, currentUserId }
   const [serverWork, setServerWork] = useState({ commits: [], pullRequests: [], sync: null })
@@ -134,6 +141,7 @@ export default function App() {
     setCheckins(data.checkins)
     setDemoSprints(data.sprints)
     setDemoWork({ commits: data.commits, pullRequests: data.pullRequests })
+    setDemoRepo(demoTeamRepo(id))
     setSprintId(currentSprintId(data.sprints) ?? BACKLOG)
     setOpenKey(null)
   }, [])
@@ -181,7 +189,13 @@ export default function App() {
         setAiLog(data.aiLog)
         setCheckins(data.checkins)
         setServerWork({ commits: data.commits, pullRequests: data.pullRequests, sync: data.sync })
-        setServerTeam({ name: data.team?.name, members: data.members, sprints: data.sprints, currentUserId: data.currentUserId })
+        setServerTeam({
+          name: data.team?.name,
+          repo: data.team?.repo ?? null,
+          members: data.members,
+          sprints: data.sprints,
+          currentUserId: data.currentUserId,
+        })
         setSprintId(currentSprintId(data.sprints) ?? BACKLOG)
         setLoaded({ key: loadKey, error: '' })
       })
@@ -216,6 +230,8 @@ export default function App() {
   const team = live && serverTeam ? serverTeam : { ...DEMO_TEAM, sprints: demoSprints }
   // The team on screen: a TA sees the team they opened, a student their own
   const teamName = staff ? (live ? serverTeam?.name : demoTeamName(demoTeamId)) : session?.team?.name
+  // The GitHub repository the sync reads (FR4); set when the team is created or in Team settings
+  const teamRepo = live ? (serverTeam?.repo ?? null) : demoRepo
   // Where the dashboard's commits and PRs come from
   const workSource = live ? 'live' : (DEMO_TEAMS.find((t) => t.id === demoTeamId)?.work ?? 'snapshot')
   const loading = live && loaded.key !== loadKey
@@ -246,6 +262,18 @@ export default function App() {
     : linkWork(demoWork.commits, demoWork.pullRequests, tasks) // demo mode: repository snapshot or sample
   const unlinked = sprint ? unlinkedInSprint(work, sprint) : [] // FR4: work with no task key
 
+  // "Set up your team" on a new team's board (NFR1): shown until every step is done
+  const setup = setupSteps({ repo: teamRepo, criteria, sprints: team.sprints, members: team.members, tasks })
+  const setupLeft = !readOnly && !hideSetup && setup.some((step) => !step.done)
+  const setupAction = (id) => {
+    if (id === 'repo') return () => setIsTeamSettingsOpen(true)
+    if (id === 'rubric') return () => setIsEditingRubric(true)
+    if (id === 'sprint') return () => setIsCreatingSprint(true)
+    if (id === 'task') return () => setIsCreating(true)
+    if (id === 'invite' && !session?.demo) return () => setIsInviteOpen(true)
+    return null
+  }
+
   // Every change shows on screen at once. With a real sign-in it is then sent to the server:
   // the server's answer replaces it, and if the server refuses, the screen goes back.
 
@@ -261,6 +289,17 @@ export default function App() {
     createTaskOnServer(newTask)
       .then((task) => setTasks((current) => current.map((t) => (t.key === draftKey ? task : t))))
       .catch(failed(() => setTasks(before)))
+  }
+
+  // Team settings: link the GitHub repository. Returns a promise, so the window can show a failure.
+  async function handleSaveRepo(repo) {
+    if (!can('update')) return
+    if (!live) {
+      setDemoRepo(repo)
+      return
+    }
+    const team = await saveTeamRepoOnServer(repo)
+    setServerTeam((current) => ({ ...current, repo: team.repo }))
   }
 
   function handleCreateSprint(fields) {
@@ -484,6 +523,7 @@ export default function App() {
         onInvite={session.demo ? undefined : () => setIsInviteOpen(true)}
         teamName={teamName}
         onAllTeams={staff ? showAllTeams : undefined}
+        onSettings={() => setIsTeamSettingsOpen(true)}
       />
 
       {notice && (
@@ -505,6 +545,7 @@ export default function App() {
             criteria={criteria}
             checkins={checkins}
             workSource={workSource}
+            repo={teamRepo}
             sync={serverWork.sync}
           />
         </main>
@@ -559,6 +600,10 @@ export default function App() {
             )}
           </div>
 
+          {setupLeft && (
+            <GettingStarted steps={setup} onAction={setupAction} onHide={() => setHideSetup(true)} />
+          )}
+
           <RubricCoverage coverage={coverage} onEdit={readOnly ? undefined : () => setIsEditingRubric(true)} />
 
           <Board
@@ -594,6 +639,15 @@ export default function App() {
           criteria={criteria}
           onCreate={handleCreate}
           onCancel={() => setIsCreating(false)}
+        />
+      )}
+
+      {isTeamSettingsOpen && !readOnly && (
+        <TeamSettingsDialog
+          teamName={teamName}
+          repo={teamRepo}
+          onSave={handleSaveRepo}
+          onClose={() => setIsTeamSettingsOpen(false)}
         />
       )}
 

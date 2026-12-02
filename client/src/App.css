@@ -1475,3 +1475,109 @@
     align-self: stretch;
   }
 }
+
+/* Team settings button in the top bar, the repository field, and the setup checklist (NFR1) */
+.topbar-settings {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 8px;
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+}
+.topbar-settings:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+.field-help {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.field-help a {
+  color: var(--brand);
+  word-break: break-all;
+}
+.invite-form .optional {
+  color: var(--muted);
+  font-weight: 400;
+}
+.setup-card {
+  margin-bottom: 18px;
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--brand);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.setup-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.setup-head h2 {
+  margin: 0;
+  font-size: 17px;
+}
+.setup-head .muted {
+  margin: 2px 0 0;
+  font-size: 13px;
+}
+.setup-progress {
+  height: 6px;
+  margin: 12px 0;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--column);
+}
+.setup-progress span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--brand);
+  transition: width 0.3s ease;
+}
+.setup-steps {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.setup-steps li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+}
+.setup-check {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--border);
+  border-radius: 50%;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+}
+.setup-steps li.is-done .setup-check {
+  border-color: #2f855a;
+  background: #2f855a;
+}
+.setup-steps li.is-done .setup-label {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.setup-action {
+  margin-left: auto;
+  padding: 6px 12px;
+  font-size: 13px;
+}

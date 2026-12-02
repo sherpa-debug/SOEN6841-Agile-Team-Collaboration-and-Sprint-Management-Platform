@@ -20,8 +20,8 @@ function Metric({ value, label, onOpen, className = '' }) {
 const formatSnapshot = (day) => new Date(`${day}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 
 // workSource: 'live' (synced from GitHub), or in demo mode 'snapshot' (our repository) or 'sample'.
-// sync: when the server's GitHub sync last ran (real sign-in only).
-export default function Dashboard({ sprint, tasks, work, aiLog, criteria, checkins, workSource = 'snapshot', sync = null }) {
+// sync: when the server's GitHub sync last ran (real sign-in only); repo: the team's linked repository.
+export default function Dashboard({ sprint, tasks, work, aiLog, criteria, checkins, workSource = 'snapshot', sync = null, repo = null }) {
   const { members } = useTeam()
   const [drill, setDrill] = useState(null)
 
@@ -34,7 +34,12 @@ export default function Dashboard({ sprint, tasks, work, aiLog, criteria, checki
     )
   }
 
-  const note = workSource === 'live' ? syncNote(sync) : null
+  const note =
+    workSource !== 'live'
+      ? null
+      : repo
+        ? syncNote(sync)
+        : { tone: 'warning', text: 'No GitHub repository is linked yet: link it in Team settings (gear icon) so commits and pull requests can be read.' }
   const summary = sprintSummary({ sprint, tasks, work, aiLog })
   const rows = members.map((member) => ({ member, m: memberMeasures({ member, sprint, tasks, work, aiLog, checkins }) }))
   const maxPoints = Math.max(1, ...rows.map((r) => r.m.storyPoints.value))

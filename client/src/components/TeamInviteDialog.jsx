@@ -1,12 +1,23 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { apiRequest } from '../lib/api.js'
+import { useReturnFocus } from '../lib/useReturnFocus.js'
 
 export default function TeamInviteDialog({ teamName, onClose }) {
+  useReturnFocus()
   const [inviteUrl, setInviteUrl] = useState('')
   const [expiresAt, setExpiresAt] = useState('')
   const [error, setError] = useState('')
   const [isCreating, setIsCreating] = useState(false)
   const [copied, setCopied] = useState(false)
+
+  // Escape closes the window, like the other windows
+  useEffect(() => {
+    const handleKey = (event) => {
+      if (event.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', handleKey)
+    return () => window.removeEventListener('keydown', handleKey)
+  }, [onClose])
 
   async function createInvite() {
     setIsCreating(true)
@@ -45,7 +56,7 @@ export default function TeamInviteDialog({ teamName, onClose }) {
         <p>Invitation links expire after seven days. Anyone with the link can join.</p>
         {error && <p className="auth-error" role="alert">{error}</p>}
         {!inviteUrl ? (
-          <button type="button" className="primary-button" onClick={createInvite} disabled={isCreating}>
+          <button type="button" className="primary-button" onClick={createInvite} disabled={isCreating} autoFocus>
             {isCreating ? 'Creating link…' : 'Create invitation link'}
           </button>
         ) : (

@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { addDays, SPRINT_DAYS, sprintErrors, suggestSprint } from '../lib/sprints.js'
+import { useReturnFocus } from '../lib/useReturnFocus.js'
 
 // Form to plan the next sprint. Its number is given automatically; the dates start
 // the day after the last sprint and cover two weeks, and can be changed.
 export default function NewSprintDialog({ sprints, onCreate, onCancel }) {
+  useReturnFocus()
   const [suggested] = useState(() => suggestSprint(sprints))
   const [start, setStart] = useState(suggested.start)
   const [end, setEnd] = useState(suggested.end)

@@ -13,11 +13,12 @@ import { loadSprints } from '../lib/sprints.js'
 // The same ids as the demo team codes (SPRINT1, ALPHA24 in lib/auth.js)
 export const SAVED_DEMO_TEAM = 'sprint1'
 export const DEMO_TEAMS = [
-  { id: 'sprint1', name: 'SprintProof Team', work: 'snapshot' },
-  { id: 'alpha24', name: 'Team Alpha', work: 'sample' },
+  { id: 'sprint1', name: 'SprintProof Team', work: 'snapshot', repo: 'sherpa-debug/SOEN6841-Agile-Team-Collaboration-and-Sprint-Management-Platform' },
+  { id: 'alpha24', name: 'Team Alpha', work: 'sample', repo: null }, // shows the "Set up your team" checklist
 ]
 
 export const demoTeamName = (id) => DEMO_TEAMS.find((t) => t.id === id)?.name ?? 'Demo team'
+export const demoTeamRepo = (id) => DEMO_TEAMS.find((t) => t.id === id)?.repo ?? null
 
 // Everything the screens show for one demo team
 export function demoTeamData(id) {

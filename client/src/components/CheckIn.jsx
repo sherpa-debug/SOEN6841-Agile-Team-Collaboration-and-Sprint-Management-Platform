@@ -54,7 +54,7 @@ export default function CheckIn({ sprint, members, currentUserId, checkins, lock
   const savedValues = Object.values(saved)
   const isSubmitted = savedValues.length > 0 && savedValues.every((e) => e.status === 'submitted')
   const submittedOn = isSubmitted ? savedValues[0].updatedAt : null
-  const readOnly = locked || state !== 'open'
+  const readOnly = locked || state !== 'open' || teammates.length === 0
 
   function update(id, changes) {
     setEntries((current) => ({ ...current, [id]: { ...current[id], ...changes } }))
@@ -103,6 +103,12 @@ export default function CheckIn({ sprint, members, currentUserId, checkins, lock
       {state === 'open' && isSubmitted && !message && (
         <p className="success-note" role="status">
           ✓ Submitted on {formatDay(submittedOn)}. You can update it until {formatDay(sprint.end)}.
+        </p>
+      )}
+
+      {teammates.length === 0 && !locked && (
+        <p className="notice" role="note">
+          Nobody else has joined your team yet. Invite your teammates from the top bar, then rate each other here.
         </p>
       )}
 

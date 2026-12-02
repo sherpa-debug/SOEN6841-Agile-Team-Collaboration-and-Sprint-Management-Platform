@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { joinDemoTeam, normalizeInviteCode } from '../lib/auth.js'
+import { parseRepo, REPO_HELP } from '../lib/repo.js'
 import { apiRequest } from '../lib/api.js'
 
 export default function AuthGate({ session, onSessionChange, initialError = '', onDemo }) {
   const params = new URLSearchParams(window.location.search)
   const [inviteCode, setInviteCode] = useState(() => params.get('invite') || '')
   const [teamName, setTeamName] = useState('')
+  const [teamRepo, setTeamRepo] = useState('') // optional: can also be linked later in Team settings
   const [error, setError] = useState(() => initialError || (
     params.has('authError') ? 'GitHub sign-in was cancelled or could not be completed.' : ''
   ))
@@ -43,12 +45,17 @@ export default function AuthGate({ session, onSessionChange, initialError = '', 
 
   async function handleCreateTeam(event) {
     event.preventDefault()
+    const repo = teamRepo.trim() ? parseRepo(teamRepo) : null
+    if (teamRepo.trim() && !repo) {
+      setError(`That is not a GitHub repository. ${REPO_HELP}`)
+      return
+    }
     setIsSubmitting(true)
     setError('')
     try {
       const { session: nextSession } = await apiRequest('/api/teams', {
         method: 'POST',
-        body: { name: teamName },
+        body: repo ? { name: teamName, repo } : { name: teamName },
       })
       onSessionChange(nextSession)
     } catch (requestError) {
@@ -146,6 +153,21 @@ export default function AuthGate({ session, onSessionChange, initialError = '', 
                   maxLength={60}
                   placeholder="e.g. Product team"
                   required
+                />
+                <label htmlFor="team-repo">
+                  GitHub repository <span className="optional">(optional, can be added later)</span>
+                </label>
+                <input
+                  id="team-repo"
+                  name="teamRepo"
+                  value={teamRepo}
+                  onChange={(event) => {
+                    setTeamRepo(event.target.value)
+                    setError('')
+                  }}
+                  placeholder="owner/name or the repository's link"
+                  autoComplete="off"
+                  spellCheck={false}
                 />
                 <button type="submit" className="primary-button" disabled={isSubmitting}>
                   {isSubmitting ? 'Creating…' : 'Create team'}

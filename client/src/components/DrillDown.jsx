@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { memberName, useTeam } from '../teamContext.js'
+import { useReturnFocus } from '../lib/useReturnFocus.js'
 
 // "2026-11-17T18:30" -> "Nov 17, 18:30"
 function formatWhen(value) {
@@ -78,6 +79,7 @@ function CheckinItem({ checkin }) {
 
 // Side panel listing exactly the items behind a number (NFR5, test T14)
 export default function DrillDown({ drill, criteria, onClose }) {
+  useReturnFocus()
   useEffect(() => {
     const handleKey = (event) => {
       if (event.key === 'Escape') onClose()

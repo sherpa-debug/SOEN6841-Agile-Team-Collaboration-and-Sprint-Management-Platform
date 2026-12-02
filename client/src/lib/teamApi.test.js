@@ -9,6 +9,7 @@ import {
   normalizeTeamData,
   removeAiEntryOnServer,
   saveCheckinsOnServer,
+  saveTeamRepoOnServer,
   updateTaskOnServer,
 } from './teamApi.js'
 import { linkWork } from './contribution.js'
@@ -133,6 +134,14 @@ describe('saving changes on the server', () => {
     const sprint = await createSprintOnServer({ start: '2026-12-08', end: '2026-12-21' })
     expect(calls[0]).toEqual({ path: '/api/sprints', method: 'POST', body: { start: '2026-12-08', end: '2026-12-21' } })
     expect(sprint).toEqual({ id: 9, number: 3, start: '2026-12-08', end: '2026-12-21' })
+  })
+
+  it('links the team to its GitHub repository', async () => {
+    const calls = fakeServer({ team: { id: '3', name: 'SprintProof Team', repo: 'sherpa-debug/sprintproof' } })
+    const team = await saveTeamRepoOnServer('sherpa-debug/sprintproof')
+    expect(calls[0]).toEqual({ path: '/api/teams/current', method: 'PATCH', body: { repo: 'sherpa-debug/sprintproof' } })
+    expect(team).toEqual({ id: 3, name: 'SprintProof Team', repo: 'sherpa-debug/sprintproof' })
+    expect(normalizeTeamData({ team: { id: '3', name: 'X', repo: '' } }).team.repo).toBeNull()
   })
 
   it('sends only the changed fields of a task', async () => {

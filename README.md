@@ -26,7 +26,8 @@ and pull requests, and the AI uses from [`AI_LOG.md`](AI_LOG.md). Changes to Spr
 | `TA6841` | The All teams page, as a TA (read-only, FR7) |
 | `PROF6841` | The All teams page, as an instructor (read-only, FR7) |
 
-3. Try the **Board** (open a task, move it, tag rubric criteria, log AI use, create a sprint), the
+3. Try the **Board** (open a task, move it, tag rubric criteria, log AI use, create a sprint, link the
+   repository in Team settings), the
    **Dashboard** (click any number) and the **Check-in**.
 
 ## Features and requirements
@@ -35,6 +36,7 @@ and pull requests, and the AI uses from [`AI_LOG.md`](AI_LOG.md). Changes to Spr
 |---:|---|---|---|---|
 | FR1 | Sign in with GitHub and join a team with an invite code | Must | Sign-in screen, team invites (`server/src/routes/auth.js`) | server auth tests |
 | FR2 | Create, assign, estimate and move tasks on a sprint board; each task gets a key such as SP-12 | Must | Board, task panel, New task, New sprint | T2 |
+| | Team setup: link the GitHub repository, then a "Set up your team" checklist (NFR1) | | Create team, Team settings (gear icon), checklist on a new team's board | setup tests |
 | FR3 | Tag tasks with the course's rubric criteria, entered once at setup | Must | Rubric coverage bar, Edit rubric, task panel | T3 |
 | FR4 | Link commits and PRs to tasks by the key in the branch, message or title; list the rest as unlinked work | Must | GitHub sync (`server/src/sync/`), Linked work, Unlinked work | T4, T13 |
 | FR5 | Show each member's measures per sprint side by side, never as one score | Must | Dashboard | T5 |
@@ -144,7 +146,7 @@ Open http://localhost:5173 and follow [Try it](#try-it-in-one-minute-demo-mode).
 
 ## Tests, CI and deployment
 
-- **Tests:** the front end has 135 automated checks (Vitest) and the server 46 (Node's test runner), covering the D3 tests listed above.
+- **Tests:** the front end has 140 automated checks (Vitest) and the server 46 (Node's test runner), covering the D3 tests listed above.
 - **CI** (`.github/workflows/ci.yml`): every push and pull request runs lint, the front-end tests and
   build, and the server tests. A red check means do not merge.
 - **GitHub Pages** (`.github/workflows/pages.yml`): every push to `main` publishes the front end to the

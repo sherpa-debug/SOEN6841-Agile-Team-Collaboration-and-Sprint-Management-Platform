@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react'
 import CriteriaPicker from './CriteriaPicker.jsx'
 import { POINT_OPTIONS, TASK_TYPES } from '../data/sampleData.js'
 import { useTeam } from '../teamContext.js'
+import { useReturnFocus } from '../lib/useReturnFocus.js'
 
 // Form to create a task. The key (SP-n) is given automatically.
 export default function NewTaskDialog({ nextKey, criteria, onCreate, onCancel }) {
+  useReturnFocus()
   const { members, currentUserId } = useTeam()
   const [title, setTitle] = useState('')
   const [points, setPoints] = useState(3)

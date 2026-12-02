@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import { nextCriterionId } from '../lib/rubric.js'
+import { useReturnFocus } from '../lib/useReturnFocus.js'
 
 // Enter the course rubric once: add, rename or remove criteria.
 export default function RubricDialog({ criteria, onSave, onCancel }) {
+  useReturnFocus()
   const [list, setList] = useState(criteria)
   const [newName, setNewName] = useState('')
 

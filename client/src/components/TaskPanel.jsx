@@ -4,6 +4,7 @@ import AiLogSection from './AiLogSection.jsx'
 import LinkedWork from './LinkedWork.jsx'
 import { POINT_OPTIONS, STATUSES, TASK_TYPES } from '../data/sampleData.js'
 import { useTeam } from '../teamContext.js'
+import { useReturnFocus } from '../lib/useReturnFocus.js'
 
 function Field({ label, children }) {
   return (
@@ -27,6 +28,7 @@ export default function TaskPanel({
   onRemoveAi,
   onClose,
 }) {
+  useReturnFocus()
   const { members, sprints } = useTeam()
   useEffect(() => {
     const handleKey = (event) => {

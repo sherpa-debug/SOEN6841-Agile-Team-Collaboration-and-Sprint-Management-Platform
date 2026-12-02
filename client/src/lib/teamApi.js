@@ -27,7 +27,7 @@ const list = (value) => (Array.isArray(value) ? value : [])
 
 export function normalizeTeamData(data = {}) {
   return {
-    team: data.team ?? null,
+    team: data.team ? { ...data.team, id: toId(data.team.id), repo: data.team.repo || null } : null,
     currentUserId: toId(data.currentUserId),
     members: list(data.members).map((m) => ({ ...m, id: toId(m.id), name: m.name || m.login || 'Unknown' })),
     sprints: list(data.sprints).map(normalizeSprint).sort((a, b) => a.number - b.number),
@@ -83,6 +83,12 @@ export function currentSprintId(sprints, today = new Date()) {
 }
 
 // ---- Changes ----
+
+// Link the team to its GitHub repository ("owner/name"), which the sync then reads
+export async function saveTeamRepoOnServer(repo) {
+  const { team } = await apiRequest('/api/teams/current', { method: 'PATCH', body: { repo } })
+  return { ...team, id: toId(team.id), repo: team.repo || null }
+}
 
 // The server gives the sprint its id and its number
 export async function createSprintOnServer({ start, end }) {
