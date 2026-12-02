@@ -11,8 +11,9 @@ import AuthGate from './components/AuthGate.jsx'
 import TeamInviteDialog from './components/TeamInviteDialog.jsx'
 import CheckIn from './components/CheckIn.jsx'
 import DrillDown from './components/DrillDown.jsx'
-import { SAMPLE_AI_LOG, SAMPLE_CRITERIA, SAMPLE_TASKS, SPRINTS } from './data/sampleData.js'
-import { SAMPLE_COMMITS, SAMPLE_PULL_REQUESTS } from './data/sampleWork.js'
+import { SAMPLE_CRITERIA, SPRINTS } from './data/sampleData.js'
+import { DEMO_AI_LOG, DEMO_TASKS } from './data/demoData.js'
+import { DEMO_COMMITS, DEMO_PULL_REQUESTS } from './data/demoWork.js'
 import { linkWork } from './lib/contribution.js'
 import { unlinkedInSprint, workCountsByTask, workForTask } from './lib/linkedWork.js'
 import { createTask, loadTasks, nextKey, saveTasks, updateTask } from './lib/tasks.js'
@@ -58,9 +59,9 @@ function teamFromAddress() {
 // Demo mode keeps its data in the browser: read it back from there
 function demoData() {
   return {
-    tasks: loadTasks(SAMPLE_TASKS),
+    tasks: loadTasks(DEMO_TASKS),
     criteria: loadCriteria(SAMPLE_CRITERIA),
-    aiLog: loadAiLog(SAMPLE_AI_LOG),
+    aiLog: loadAiLog(DEMO_AI_LOG),
     checkins: loadCheckins([]),
   }
 }
@@ -80,9 +81,9 @@ export default function App() {
       : ''
   ))
   const [isInviteOpen, setIsInviteOpen] = useState(false)
-  const [tasks, setTasks] = useState(() => loadTasks(SAMPLE_TASKS))
+  const [tasks, setTasks] = useState(() => loadTasks(DEMO_TASKS))
   const [criteria, setCriteria] = useState(() => loadCriteria(SAMPLE_CRITERIA))
-  const [aiLog, setAiLog] = useState(() => loadAiLog(SAMPLE_AI_LOG))
+  const [aiLog, setAiLog] = useState(() => loadAiLog(DEMO_AI_LOG))
   const [checkins, setCheckins] = useState(() => loadCheckins([]))
   // A real sign-in loads the team from the API: its members, sprints and synced commits and PRs
   const [serverTeam, setServerTeam] = useState(null) // { members, sprints, currentUserId }
@@ -198,7 +199,7 @@ export default function App() {
   const sprintAiCount = aiCount(aiLog, visibleTasks.map((t) => t.key)) // T6: the count
   const work = live
     ? linkWork(serverWork.commits, serverWork.pullRequests, tasks) // synced from GitHub (SP-9)
-    : linkWork(SAMPLE_COMMITS, SAMPLE_PULL_REQUESTS, tasks) // demo mode: sample commits and PRs
+    : linkWork(DEMO_COMMITS, DEMO_PULL_REQUESTS, tasks) // demo mode: snapshot of our repository
   const unlinked = sprint ? unlinkedInSprint(work, sprint) : [] // FR4: work with no task key
 
   // Every change shows on screen at once. With a real sign-in it is then sent to the server:

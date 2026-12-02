@@ -15,7 +15,7 @@ export const CURRENT_USER_ID = 1
 
 export const SPRINTS = [
   { id: 1, number: 1, start: '2026-11-09', end: '2026-11-22' },
-  { id: 2, number: 2, start: '2026-11-23', end: '2026-12-06' },
+  { id: 2, number: 2, start: '2026-11-23', end: '2026-12-07' }, // ends with the sprint review: the D5 demo
 ]
 
 export const STATUSES = [

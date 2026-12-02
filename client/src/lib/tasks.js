@@ -1,7 +1,7 @@
 // Task logic, kept apart from the screens so it is easy to test (T2).
 import { loadJSON, saveJSON } from './storage.js'
 
-const STORAGE_KEY = 'sprintproof.tasks.v5'
+const STORAGE_KEY = 'sprintproof.tasks.v6' // v6: demo data from the real project (SP-22)
 
 // Read saved tasks. If nothing is saved (or it is unreadable), use the fallback.
 export function loadTasks(fallback, storage) {

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import Avatar from './Avatar.jsx'
 import DrillDown from './DrillDown.jsx'
 import { useTeam } from '../teamContext.js'
+import { SNAPSHOT_DATE } from '../data/demoWork.js'
 import { memberMeasures, sprintSummary } from '../lib/contribution.js'
 
 // A number that opens the items behind it
@@ -14,7 +15,10 @@ function Metric({ value, label, onOpen, className = '' }) {
 }
 
 // Contribution dashboard (FR5, FR9, NFR5): six measures per member, never one score
-// sampleWork: true in demo mode, where commits and PRs are sample data
+// "2026-12-02" -> "Dec 2"
+const formatSnapshot = (day) => new Date(`${day}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+
+// sampleWork: true in demo mode, where commits and PRs are a snapshot instead of the live sync
 export default function Dashboard({ sprint, tasks, work, aiLog, criteria, checkins, sampleWork = true }) {
   const { members } = useTeam()
   const [drill, setDrill] = useState(null)
@@ -46,7 +50,8 @@ export default function Dashboard({ sprint, tasks, work, aiLog, criteria, checki
       <p className="notice" role="note">
         {sampleWork ? (
           <>
-            Demo mode: commits and pull requests are <strong>sample data</strong>.
+            Demo mode: commits and pull requests are a <strong>snapshot</strong> of our GitHub repository (
+            {formatSnapshot(SNAPSHOT_DATE)}), not live.
           </>
         ) : (
           <>Commits and pull requests come from the team&apos;s GitHub repository (synced every 10 minutes).</>

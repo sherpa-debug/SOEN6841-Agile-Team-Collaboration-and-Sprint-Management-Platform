@@ -61,5 +61,5 @@ Ids may be numbers or strings (BIGINT): the client turns them into numbers. Send
 1. `task.sprint_id` must allow `NULL`: the board has a Backlog (tasks with no sprint).
 2. `pull_request` needs `title` and `branch` columns (the sync already reads both from GitHub), so the
    task panel can show the PR title.
-3. Sprints in the database must cover the demo day: a check-in closes after its sprint's end date
-   (Sprint 2 ends Dec 6, the demo is Dec 7).
+3. Sprints in the database must cover the demo day: a check-in closes after its sprint's end date.
+   Sprint 2 now ends on Dec 7 with the sprint review (the D5 demo), as in `client/src/data/sampleData.js`.
