@@ -27,6 +27,7 @@ export function normalizeTeamData(data = {}) {
     tasks: list(data.tasks).map(normalizeTask),
     aiLog: list(data.aiLog).map(normalizeAiEntry),
     checkins: list(data.checkins).map(normalizeCheckin),
+    sync: normalizeSync(data.sync),
     commits: list(data.commits).map((c) => ({ ...c, authorId: toId(c.authorId), message: c.message ?? '' })),
     pullRequests: list(data.pullRequests).map((p) => ({
       ...p,
@@ -38,6 +39,10 @@ export function normalizeTeamData(data = {}) {
 }
 
 const normalizeCriterion = (c) => ({ ...c, id: toId(c.id) })
+
+// When the GitHub sync last ran for the team (sync_state), or null when the server leaves it out
+const normalizeSync = (s) =>
+  s ? { lastSyncAt: s.lastSyncAt ?? null, status: s.status ?? (s.lastSyncAt ? 'ok' : 'never'), lastError: s.lastError ?? '' } : null
 
 export const normalizeSprint = (s) => ({ ...s, id: toId(s.id), number: Number(s.number), start: toDay(s.start), end: toDay(s.end) })
 

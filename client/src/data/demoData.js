@@ -32,6 +32,7 @@ export const DEMO_TASKS = [
   { key: 'SP-21', title: 'Load our team into the database and run the sync', sprintId: 2, assigneeId: 3, type: 'Implementation', points: 3, criteria: [3], status: 'todo' },
   { key: 'SP-22', title: 'Demo mode with real project data', sprintId: 2, assigneeId: 1, type: 'Implementation', points: 2, criteria: [3], status: 'done' },
   { key: 'SP-24', title: 'New sprint button', sprintId: 2, assigneeId: 1, type: 'Implementation', points: 2, criteria: [3], status: 'done' },
+  { key: 'SP-25', title: 'Last GitHub sync shown on the dashboard', sprintId: 2, assigneeId: 1, type: 'Implementation', points: 1, criteria: [3], status: 'done' },
   { key: 'SP-23', title: 'Final report, slides and demo video (D5)', sprintId: 2, assigneeId: 3, type: 'Documentation', points: 5, criteria: [5], status: 'in_progress' },
 ]
 
@@ -59,5 +60,6 @@ export const DEMO_AI_LOG = [
   { id: 20, taskKey: 'SP-17', userId: 3, tool: 'Claude', purpose: 'Status section of the D4 report', verified: true, check: 'Recounted every figure from the hours log and merged PRs', createdAt: '2026-11-22' },
   { id: 21, taskKey: 'SP-19', userId: 1, tool: 'Claude', purpose: 'Screens connected to the API, with tests', verified: true, check: 'Lint and 113 tests pass; every screen checked against a stand-in API', createdAt: '2026-12-02' },
   { id: 23, taskKey: 'SP-24', userId: 1, tool: 'Claude', purpose: 'New sprint form, date checks and tests', verified: true, check: 'Tests pass; created sprints in demo mode and for a new team against a stand-in API', createdAt: '2026-12-02' },
+  { id: 24, taskKey: 'SP-25', userId: 1, tool: 'Claude', purpose: 'Last-sync line on the dashboard and its tests', verified: true, check: 'Tests pass; checked a recent and a failed sync against a stand-in API', createdAt: '2026-12-02' },
   { id: 22, taskKey: 'SP-22', userId: 1, tool: 'Claude', purpose: 'Repository snapshot script and demo data', verified: true, check: 'Counts compared with git log; dashboard checked in a browser on Dec 7', createdAt: '2026-12-02' },
 ]

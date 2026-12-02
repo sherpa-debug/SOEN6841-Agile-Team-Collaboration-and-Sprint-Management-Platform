@@ -91,7 +91,7 @@ export default function App() {
   const [demoSprints, setDemoSprints] = useState(() => loadSprints(SPRINTS)) // demo mode only
   // A real sign-in loads the team from the API: its members, sprints and synced commits and PRs
   const [serverTeam, setServerTeam] = useState(null) // { members, sprints, currentUserId }
-  const [serverWork, setServerWork] = useState({ commits: [], pullRequests: [] })
+  const [serverWork, setServerWork] = useState({ commits: [], pullRequests: [], sync: null })
   const [loaded, setLoaded] = useState({ key: null, error: '' }) // which load finished, and how
   const [reloads, setReloads] = useState(0) // "Try again" after a failed load
   const [notice, setNotice] = useState('') // a change the server refused or could not save
@@ -147,7 +147,7 @@ export default function App() {
         setCriteria(data.criteria)
         setAiLog(data.aiLog)
         setCheckins(data.checkins)
-        setServerWork({ commits: data.commits, pullRequests: data.pullRequests })
+        setServerWork({ commits: data.commits, pullRequests: data.pullRequests, sync: data.sync })
         setServerTeam({ members: data.members, sprints: data.sprints, currentUserId: data.currentUserId })
         setSprintId(currentSprintId(data.sprints) ?? BACKLOG)
         setLoaded({ key: loadKey, error: '' })
@@ -443,6 +443,7 @@ export default function App() {
             criteria={criteria}
             checkins={checkins}
             sampleWork={!live}
+            sync={serverWork.sync}
           />
         </main>
       ) : view === 'checkin' ? (

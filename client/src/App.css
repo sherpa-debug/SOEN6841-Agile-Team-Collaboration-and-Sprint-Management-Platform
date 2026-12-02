@@ -877,6 +877,12 @@
   color: #6b4a00;
   font-size: 14px;
 }
+/* GitHub sync failed or is late: the numbers may be out of date */
+.notice--warning {
+  border-left-color: #c2410c;
+  background: #fdeee6;
+  color: #7c2d12;
+}
 .tiles {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

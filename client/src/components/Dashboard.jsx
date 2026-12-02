@@ -4,6 +4,7 @@ import DrillDown from './DrillDown.jsx'
 import { useTeam } from '../teamContext.js'
 import { SNAPSHOT_DATE } from '../data/demoWork.js'
 import { memberMeasures, sprintSummary } from '../lib/contribution.js'
+import { syncNote } from '../lib/syncStatus.js'
 
 // A number that opens the items behind it
 function Metric({ value, label, onOpen, className = '' }) {
@@ -18,8 +19,9 @@ function Metric({ value, label, onOpen, className = '' }) {
 // "2026-12-02" -> "Dec 2"
 const formatSnapshot = (day) => new Date(`${day}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 
-// sampleWork: true in demo mode, where commits and PRs are a snapshot instead of the live sync
-export default function Dashboard({ sprint, tasks, work, aiLog, criteria, checkins, sampleWork = true }) {
+// sampleWork: true in demo mode, where commits and PRs are a snapshot instead of the live sync.
+// sync: when the server's GitHub sync last ran (real sign-in only).
+export default function Dashboard({ sprint, tasks, work, aiLog, criteria, checkins, sampleWork = true, sync = null }) {
   const { members } = useTeam()
   const [drill, setDrill] = useState(null)
 
@@ -32,6 +34,7 @@ export default function Dashboard({ sprint, tasks, work, aiLog, criteria, checki
     )
   }
 
+  const note = sampleWork ? null : syncNote(sync)
   const summary = sprintSummary({ sprint, tasks, work, aiLog })
   const rows = members.map((member) => ({ member, m: memberMeasures({ member, sprint, tasks, work, aiLog, checkins }) }))
   const maxPoints = Math.max(1, ...rows.map((r) => r.m.storyPoints.value))
@@ -47,14 +50,14 @@ export default function Dashboard({ sprint, tasks, work, aiLog, criteria, checki
         </div>
       </div>
 
-      <p className="notice" role="note">
+      <p className={note?.tone === 'warning' ? 'notice notice--warning' : 'notice'} role="note">
         {sampleWork ? (
           <>
             Demo mode: commits and pull requests are a <strong>snapshot</strong> of our GitHub repository (
             {formatSnapshot(SNAPSHOT_DATE)}), not live.
           </>
         ) : (
-          <>Commits and pull requests come from the team&apos;s GitHub repository (synced every 10 minutes).</>
+          note.text
         )}{' '}
         Peer ratings come from submitted check-ins.
       </p>

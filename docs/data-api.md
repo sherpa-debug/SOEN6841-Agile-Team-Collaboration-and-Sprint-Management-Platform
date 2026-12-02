@@ -30,7 +30,8 @@ Ids may be numbers or strings (BIGINT): the client turns them into numbers. Send
   "commits": [{ "sha": "3f1c2a90...", "authorId": 12, "message": "SP-1 add README", "taskKey": "SP-1",
                 "date": "2026-11-18T14:10:00Z" }],
   "pullRequests": [{ "number": 5, "authorId": 12, "title": "SP-1 Repository setup", "branch": "SP-1-schema",
-                     "taskKey": "SP-1", "date": "2026-11-19T11:30:00Z" }]
+                     "taskKey": "SP-1", "date": "2026-11-19T11:30:00Z" }],
+  "sync": { "lastSyncAt": "2026-12-07T13:56:00Z", "status": "ok", "lastError": null }
 }
 ```
 
@@ -41,6 +42,7 @@ Ids may be numbers or strings (BIGINT): the client turns them into numbers. Send
 | `criteria` | `rubric_criterion` of the team's course; `tasks[].criteria` from `task_criterion` |
 | `aiLog` | `ai_usage`; `taskKey` from `task.key`, `check` = `verification_check`, `createdAt` = `created_at` |
 | `checkins` | `peer_checkin` of the team's sprints |
+| `sync` | the team's `sync_state` row: `last_sync_at`, `status` (`never`, `ok`, `error`), `last_error`. The dashboard shows "synced 4 min ago", or a warning when the sync failed or is late |
 | `commits`, `pullRequests` | rows written by the sync (SP-9); `taskKey` = `task.key` of their `task_id`; `date` = `committed_at` / `merged_at` |
 
 ## 2. Changes
