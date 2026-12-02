@@ -22,9 +22,7 @@ export function normalizeTeamData(data = {}) {
     team: data.team ?? null,
     currentUserId: toId(data.currentUserId),
     members: list(data.members).map((m) => ({ ...m, id: toId(m.id), name: m.name || m.login || 'Unknown' })),
-    sprints: list(data.sprints)
-      .map((s) => ({ ...s, id: toId(s.id), number: Number(s.number), start: toDay(s.start), end: toDay(s.end) }))
-      .sort((a, b) => a.number - b.number),
+    sprints: list(data.sprints).map(normalizeSprint).sort((a, b) => a.number - b.number),
     criteria: list(data.criteria).map(normalizeCriterion),
     tasks: list(data.tasks).map(normalizeTask),
     aiLog: list(data.aiLog).map(normalizeAiEntry),
@@ -40,6 +38,8 @@ export function normalizeTeamData(data = {}) {
 }
 
 const normalizeCriterion = (c) => ({ ...c, id: toId(c.id) })
+
+export const normalizeSprint = (s) => ({ ...s, id: toId(s.id), number: Number(s.number), start: toDay(s.start), end: toDay(s.end) })
 
 export function normalizeTask(t) {
   return {
@@ -70,6 +70,12 @@ export function currentSprintId(sprints, today = new Date()) {
 }
 
 // ---- Changes ----
+
+// The server gives the sprint its id and its number
+export async function createSprintOnServer({ start, end }) {
+  const { sprint } = await apiRequest('/api/sprints', { method: 'POST', body: { start, end } })
+  return normalizeSprint(sprint)
+}
 
 export async function createTaskOnServer(fields) {
   const { task } = await apiRequest('/api/tasks', { method: 'POST', body: fields })

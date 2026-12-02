@@ -5,6 +5,7 @@ import Board from './components/Board.jsx'
 import RubricCoverage from './components/RubricCoverage.jsx'
 import TaskPanel from './components/TaskPanel.jsx'
 import NewTaskDialog from './components/NewTaskDialog.jsx'
+import NewSprintDialog from './components/NewSprintDialog.jsx'
 import RubricDialog from './components/RubricDialog.jsx'
 import Dashboard from './components/Dashboard.jsx'
 import AuthGate from './components/AuthGate.jsx'
@@ -17,6 +18,7 @@ import { DEMO_COMMITS, DEMO_PULL_REQUESTS } from './data/demoWork.js'
 import { linkWork } from './lib/contribution.js'
 import { unlinkedInSprint, workCountsByTask, workForTask } from './lib/linkedWork.js'
 import { createTask, loadTasks, nextKey, saveTasks, updateTask } from './lib/tasks.js'
+import { createSprint, loadSprints, saveSprints } from './lib/sprints.js'
 import { apiRequest } from './lib/api.js'
 import { ALL_TEAMS, authorize } from './lib/access.js'
 import { DEMO_SESSION } from './lib/auth.js'
@@ -32,6 +34,7 @@ import { addAiEntry, aiCount, aiCountByTask, entriesForTask, loadAiLog, removeAi
 import { loadCheckins, saveCheckinForm, saveCheckins, teammatesOf } from './lib/checkin.js'
 import {
   addAiEntryOnServer,
+  createSprintOnServer,
   createTaskOnServer,
   currentSprintId,
   fetchTeamData,
@@ -85,6 +88,7 @@ export default function App() {
   const [criteria, setCriteria] = useState(() => loadCriteria(SAMPLE_CRITERIA))
   const [aiLog, setAiLog] = useState(() => loadAiLog(DEMO_AI_LOG))
   const [checkins, setCheckins] = useState(() => loadCheckins([]))
+  const [demoSprints, setDemoSprints] = useState(() => loadSprints(SPRINTS)) // demo mode only
   // A real sign-in loads the team from the API: its members, sprints and synced commits and PRs
   const [serverTeam, setServerTeam] = useState(null) // { members, sprints, currentUserId }
   const [serverWork, setServerWork] = useState({ commits: [], pullRequests: [] })
@@ -94,6 +98,7 @@ export default function App() {
   const [sprintId, setSprintId] = useState(SPRINTS[0].id) // a sprint id, or 'backlog'
   const [openKey, setOpenKey] = useState(null) // task shown in the side panel
   const [isCreating, setIsCreating] = useState(false) // "New task" dialog open?
+  const [isCreatingSprint, setIsCreatingSprint] = useState(false) // "New sprint" dialog open?
   const [isEditingRubric, setIsEditingRubric] = useState(false) // "Edit rubric" dialog open?
   const [showUnlinked, setShowUnlinked] = useState(false) // "Unlinked work" list open?
   const [view, setView] = useState(viewFromHash) // 'board', 'dashboard' or 'checkin'
@@ -173,7 +178,7 @@ export default function App() {
     if (!live) saveCheckins(checkins)
   }, [checkins, live])
 
-  const team = live && serverTeam ? serverTeam : DEMO_TEAM
+  const team = live && serverTeam ? serverTeam : { ...DEMO_TEAM, sprints: demoSprints }
   const loading = live && loaded.key !== loadKey
   const loadError = live && loaded.key === loadKey ? loaded.error : ''
 
@@ -217,6 +222,35 @@ export default function App() {
     createTaskOnServer(newTask)
       .then((task) => setTasks((current) => current.map((t) => (t.key === draftKey ? task : t))))
       .catch(failed(() => setTasks(before)))
+  }
+
+  function handleCreateSprint(fields) {
+    if (!can('create')) return
+    const next = createSprint(team.sprints, fields)
+    if (next === team.sprints) return // dates not valid: the form shows why
+    const draft = next.at(-1)
+    const beforeSprintId = sprintId
+    setIsCreatingSprint(false)
+    setSprintId(draft.id)
+    setOpenKey(null)
+    if (!live) {
+      setDemoSprints(next)
+      saveSprints(next) // saved only once a sprint is added, so the built-in sprints can still change
+      return
+    }
+    const setSprints = (change) => setServerTeam((current) => ({ ...current, sprints: change(current.sprints) }))
+    setSprints(() => next)
+    createSprintOnServer(fields)
+      .then((sprint) => {
+        setSprints((current) => current.map((s) => (s.id === draft.id ? sprint : s)))
+        setSprintId((current) => (current === draft.id ? sprint.id : current))
+      })
+      .catch(
+        failed(() => {
+          setSprints((current) => current.filter((s) => s.id !== draft.id))
+          setSprintId(beforeSprintId)
+        }),
+      )
   }
 
   function sendTaskChanges(key, changes, before) {
@@ -451,9 +485,14 @@ export default function App() {
               </button>
             )}
             {!readOnly && (
-              <button type="button" className="primary-button new-task" onClick={() => setIsCreating(true)}>
-                + New task
-              </button>
+              <div className="page-actions">
+                <button type="button" className="secondary-button" onClick={() => setIsCreatingSprint(true)}>
+                  New sprint
+                </button>
+                <button type="button" className="primary-button new-task" onClick={() => setIsCreating(true)}>
+                  + New task
+                </button>
+              </div>
             )}
           </div>
 
@@ -493,6 +532,10 @@ export default function App() {
           onCreate={handleCreate}
           onCancel={() => setIsCreating(false)}
         />
+      )}
+
+      {isCreatingSprint && !readOnly && (
+        <NewSprintDialog sprints={team.sprints} onCreate={handleCreateSprint} onCancel={() => setIsCreatingSprint(false)} />
       )}
 
       {showUnlinked && view === 'board' && sprint && (

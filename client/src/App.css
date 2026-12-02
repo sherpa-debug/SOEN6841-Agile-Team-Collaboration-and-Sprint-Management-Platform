@@ -141,6 +141,14 @@
 .new-task {
   margin-left: auto;
 }
+.page-actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+.page-actions .new-task {
+  margin-left: 0;
+}
 .icon-button {
   width: 36px;
   height: 36px;
@@ -378,6 +386,14 @@
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+}
+.field > .field-error {
+  margin-top: 0;
+  color: #c2410c;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
 }
 .field.full {
   grid-column: 1 / -1;
@@ -1284,6 +1300,13 @@
   .new-task {
     width: 100%;
     margin-left: 0;
+  }
+  .page-actions {
+    width: 100%;
+    margin-left: 0;
+  }
+  .page-actions > button {
+    flex: 1;
   }
   .board {
     grid-template-columns: 1fr;

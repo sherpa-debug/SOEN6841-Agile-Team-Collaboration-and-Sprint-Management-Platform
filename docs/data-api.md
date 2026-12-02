@@ -47,6 +47,7 @@ Ids may be numbers or strings (BIGINT): the client turns them into numbers. Send
 
 | Route | Body | Answer |
 |---|---|---|
+| `POST /api/sprints` | `{ start, end }` as `"YYYY-MM-DD"` | 201 `{ sprint }`, numbered one more than the team's last sprint. 400 if the dates overlap another sprint of the team or end before they start |
 | `POST /api/tasks` | `{ title, type, points, assigneeId, sprintId, status, criteria }` (no key) | 201 `{ task }`, with the next free key `SP-n` of the team |
 | `PATCH /api/tasks/:key` | only the changed fields, e.g. `{ "status": "done" }` or `{ "criteria": [1, 3] }` | `{ task }` |
 | `PUT /api/criteria` | `{ criteria: [{ id, name }] }`, the whole list | `{ criteria }`. An id the course already has is renamed; any other id is new; course criteria left out are deleted (their task tags go with them) |

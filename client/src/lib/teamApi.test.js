@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   addAiEntryOnServer,
+  createSprintOnServer,
   createTaskOnServer,
   currentSprintId,
   fetchTeamData,
@@ -111,6 +112,13 @@ describe('saving changes on the server', () => {
     const task = await createTaskOnServer({ title: 'Demo video', sprintId: 8, assigneeId: 11, points: 3 })
     expect(calls[0]).toEqual({ path: '/api/tasks', method: 'POST', body: { title: 'Demo video', sprintId: 8, assigneeId: 11, points: 3 } })
     expect(task).toMatchObject({ key: 'SP-19', sprintId: 8, assigneeId: 11 })
+  })
+
+  it('creates a sprint: the server gives its id and number', async () => {
+    const calls = fakeServer({ sprint: { id: '9', number: 3, start: '2026-12-08T00:00:00.000Z', end: '2026-12-21' } })
+    const sprint = await createSprintOnServer({ start: '2026-12-08', end: '2026-12-21' })
+    expect(calls[0]).toEqual({ path: '/api/sprints', method: 'POST', body: { start: '2026-12-08', end: '2026-12-21' } })
+    expect(sprint).toEqual({ id: 9, number: 3, start: '2026-12-08', end: '2026-12-21' })
   })
 
   it('sends only the changed fields of a task', async () => {
