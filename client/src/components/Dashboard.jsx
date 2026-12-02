@@ -19,9 +19,9 @@ function Metric({ value, label, onOpen, className = '' }) {
 // "2026-12-02" -> "Dec 2"
 const formatSnapshot = (day) => new Date(`${day}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 
-// sampleWork: true in demo mode, where commits and PRs are a snapshot instead of the live sync.
+// workSource: 'live' (synced from GitHub), or in demo mode 'snapshot' (our repository) or 'sample'.
 // sync: when the server's GitHub sync last ran (real sign-in only).
-export default function Dashboard({ sprint, tasks, work, aiLog, criteria, checkins, sampleWork = true, sync = null }) {
+export default function Dashboard({ sprint, tasks, work, aiLog, criteria, checkins, workSource = 'snapshot', sync = null }) {
   const { members } = useTeam()
   const [drill, setDrill] = useState(null)
 
@@ -34,7 +34,7 @@ export default function Dashboard({ sprint, tasks, work, aiLog, criteria, checki
     )
   }
 
-  const note = sampleWork ? null : syncNote(sync)
+  const note = workSource === 'live' ? syncNote(sync) : null
   const summary = sprintSummary({ sprint, tasks, work, aiLog })
   const rows = members.map((member) => ({ member, m: memberMeasures({ member, sprint, tasks, work, aiLog, checkins }) }))
   const maxPoints = Math.max(1, ...rows.map((r) => r.m.storyPoints.value))
@@ -51,14 +51,18 @@ export default function Dashboard({ sprint, tasks, work, aiLog, criteria, checki
       </div>
 
       <p className={note?.tone === 'warning' ? 'notice notice--warning' : 'notice'} role="note">
-        {sampleWork ? (
+        {workSource === 'snapshot' && (
           <>
             Demo mode: commits and pull requests are a <strong>snapshot</strong> of our GitHub repository (
             {formatSnapshot(SNAPSHOT_DATE)}), not live.
           </>
-        ) : (
-          note.text
-        )}{' '}
+        )}
+        {workSource === 'sample' && (
+          <>
+            Demo mode: this team&apos;s commits and pull requests are <strong>sample data</strong>.
+          </>
+        )}
+        {note?.text}{' '}
         Peer ratings come from submitted check-ins.
       </p>
 

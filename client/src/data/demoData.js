@@ -23,7 +23,7 @@ export const DEMO_TASKS = [
   { key: 'SP-18', title: 'Linked work on cards and task panel', sprintId: 1, assigneeId: 1, type: 'Implementation', points: 3, criteria: [3], status: 'done' },
   // Sprint 2 (Nov 23–Dec 7)
   { key: 'SP-11', title: 'Dashboard screen', sprintId: 2, assigneeId: 1, type: 'Design', points: 5, criteria: [2], status: 'done' },
-  { key: 'SP-12', title: 'Instructor/TA read-only view', sprintId: 2, assigneeId: 4, type: 'Implementation', points: 5, criteria: [3], status: 'todo' },
+  { key: 'SP-12', title: 'Instructor/TA read-only view', sprintId: 2, assigneeId: 4, type: 'Implementation', points: 5, criteria: [3], status: 'in_progress' },
   { key: 'SP-13', title: 'Peer check-in', sprintId: 2, assigneeId: 1, type: 'Implementation', points: 3, criteria: [2], status: 'done' },
   { key: 'SP-14', title: 'Integration and regression tests', sprintId: 2, assigneeId: 3, type: 'Testing', points: 5, criteria: [4], status: 'done' },
   { key: 'SP-15', title: 'Acceptance tests and usability session', sprintId: 2, assigneeId: 4, type: 'Testing', points: 3, criteria: [1, 4], status: 'todo' },
@@ -61,5 +61,6 @@ export const DEMO_AI_LOG = [
   { id: 21, taskKey: 'SP-19', userId: 1, tool: 'Claude', purpose: 'Screens connected to the API, with tests', verified: true, check: 'Lint and 113 tests pass; every screen checked against a stand-in API', createdAt: '2026-12-02' },
   { id: 23, taskKey: 'SP-24', userId: 1, tool: 'Claude', purpose: 'New sprint form, date checks and tests', verified: true, check: 'Tests pass; created sprints in demo mode and for a new team against a stand-in API', createdAt: '2026-12-02' },
   { id: 24, taskKey: 'SP-25', userId: 1, tool: 'Claude', purpose: 'Last-sync line on the dashboard and its tests', verified: true, check: 'Tests pass; checked a recent and a failed sync against a stand-in API', createdAt: '2026-12-02' },
+  { id: 25, taskKey: 'SP-12', userId: 1, tool: 'Claude', purpose: 'All teams page for TAs and instructors, with tests', verified: true, check: 'Tests pass; opened both demo teams as a TA and a stand-in API; nothing editable', createdAt: '2026-12-02' },
   { id: 22, taskKey: 'SP-22', userId: 1, tool: 'Claude', purpose: 'Repository snapshot script and demo data', verified: true, check: 'Counts compared with git log; dashboard checked in a browser on Dec 7', createdAt: '2026-12-02' },
 ]

@@ -11,6 +11,14 @@ export async function fetchTeamData(teamId) {
   return normalizeTeamData(await apiRequest(`/api/team-data${query}`))
 }
 
+// TAs and instructors: every team of the course, each loaded like one team (FR7, SP-12)
+export async function fetchAllTeams() {
+  const { teams } = await apiRequest('/api/teams')
+  return Promise.all(
+    list(teams).map(async (team) => ({ id: toId(team.id), name: team.name, data: await fetchTeamData(toId(team.id)) })),
+  )
+}
+
 // PostgreSQL sends BIGINT ids as strings ("3") and dates as full timestamps.
 // The screens compare ids with === and read days as "YYYY-MM-DD", so both are fixed here, once.
 const toId = (value) => (value == null || value === '' ? null : Number(value))

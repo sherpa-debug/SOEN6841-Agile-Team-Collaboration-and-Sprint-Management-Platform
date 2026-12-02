@@ -45,7 +45,16 @@ Ids may be numbers or strings (BIGINT): the client turns them into numbers. Send
 | `sync` | the team's `sync_state` row: `last_sync_at`, `status` (`never`, `ok`, `error`), `last_error`. The dashboard shows "synced 4 min ago", or a warning when the sync failed or is late |
 | `commits`, `pullRequests` | rows written by the sync (SP-9); `taskKey` = `task.key` of their `task_id`; `date` = `committed_at` / `merged_at` |
 
-## 2. Changes
+## 2. All teams (TAs and instructors): `GET /api/teams`
+
+```json
+{ "teams": [{ "id": 3, "name": "SprintProof Team" }, { "id": 4, "name": "Team Nova" }] }
+```
+
+Every team of the staff member's course; 403 for students. The All teams page then loads each team with
+`GET /api/team-data?team=<id>` and shows its current sprint (`client/src/components/TeamsOverview.jsx`).
+
+## 3. Changes
 
 | Route | Body | Answer |
 |---|---|---|
@@ -59,7 +68,7 @@ Ids may be numbers or strings (BIGINT): the client turns them into numbers. Send
 
 `task` and `entry` have the same shape as in `GET /api/team-data`.
 
-## 3. Database changes this needs
+## 4. Database changes this needs
 
 1. `task.sprint_id` must allow `NULL`: the board has a Backlog (tasks with no sprint).
 2. `pull_request` needs `title` and `branch` columns (the sync already reads both from GitHub), so the

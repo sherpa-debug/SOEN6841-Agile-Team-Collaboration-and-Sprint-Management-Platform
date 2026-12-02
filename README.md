@@ -14,7 +14,7 @@ human judgement, never one score.
 
 When no API server is reachable (for example on the live GitHub Pages site), the app runs in **demo
 mode**: it shows our own project, with each task's real status, a snapshot of this repository's commits
-and pull requests, and the AI uses from [`AI_LOG.md`](AI_LOG.md). Changes stay in your browser.
+and pull requests, and the AI uses from [`AI_LOG.md`](AI_LOG.md). Changes to SprintProof Team stay in your browser; Team Alpha is a fixed sample team that resets on reload.
 
 1. Click **Sign in with GitHub** (no real sign-in in demo mode).
 2. Enter a code:
@@ -23,8 +23,8 @@ and pull requests, and the AI uses from [`AI_LOG.md`](AI_LOG.md). Changes stay i
 |---|---|
 | `SPRINT1` | SprintProof Team, as a student (can edit) |
 | `ALPHA24` | Team Alpha, as a student (can edit) |
-| `TA6841` | Every team, as a TA (read-only, FR7) |
-| `PROF6841` | Every team, as an instructor (read-only, FR7) |
+| `TA6841` | The All teams page, as a TA (read-only, FR7) |
+| `PROF6841` | The All teams page, as an instructor (read-only, FR7) |
 
 3. Try the **Board** (open a task, move it, tag rubric criteria, log AI use, create a sprint), the
    **Dashboard** (click any number) and the **Check-in**.
@@ -39,7 +39,7 @@ and pull requests, and the AI uses from [`AI_LOG.md`](AI_LOG.md). Changes stay i
 | FR4 | Link commits and PRs to tasks by the key in the branch, message or title; list the rest as unlinked work | Must | GitHub sync (`server/src/sync/`), Linked work, Unlinked work | T4, T13 |
 | FR5 | Show each member's measures per sprint side by side, never as one score | Must | Dashboard | T5 |
 | FR6 | Log AI use on a task: tool, purpose, and how it was checked | Must | AI log in the task panel | T6 |
-| FR7 | Read-only view of every team for instructors and TAs | Should | Read-only mode, access rules (`client/src/lib/access.js`) | T7 |
+| FR7 | Read-only view of every team for instructors and TAs | Should | All teams page, then any team's board and dashboard, read-only (`client/src/lib/access.js`) | T7 |
 | FR8 | Each member rates each teammate once per sprint, with a comment | Should | Check-in | T8 |
 | FR9 | Flag a member's late-work share (last 20% of the sprint) | Could | Dashboard, "late burst" | T9 |
 
@@ -144,7 +144,7 @@ Open http://localhost:5173 and follow [Try it](#try-it-in-one-minute-demo-mode).
 
 ## Tests, CI and deployment
 
-- **Tests:** the front end has 129 automated checks (Vitest) and the server 46 (Node's test runner), covering the D3 tests listed above.
+- **Tests:** the front end has 135 automated checks (Vitest) and the server 46 (Node's test runner), covering the D3 tests listed above.
 - **CI** (`.github/workflows/ci.yml`): every push and pull request runs lint, the front-end tests and
   build, and the server tests. A red check means do not merge.
 - **GitHub Pages** (`.github/workflows/pages.yml`): every push to `main` publishes the front end to the

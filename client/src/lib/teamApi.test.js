@@ -4,6 +4,7 @@ import {
   createSprintOnServer,
   createTaskOnServer,
   currentSprintId,
+  fetchAllTeams,
   fetchTeamData,
   normalizeTeamData,
   removeAiEntryOnServer,
@@ -72,6 +73,19 @@ describe('loading a team from the API', () => {
     await fetchTeamData()
     await fetchTeamData('3')
     expect(calls.map((c) => c.path)).toEqual(['/api/team-data', '/api/team-data?team=3'])
+  })
+
+  it('loads every team for a TA: the list, then each team', async () => {
+    const calls = []
+    globalThis.fetch = async (path) => {
+      calls.push(path)
+      const reply = path === '/api/teams' ? { teams: [{ id: '3', name: 'SprintProof Team' }, { id: '4', name: 'Team Nova' }] } : fromServer
+      return { ok: true, status: 200, json: async () => reply }
+    }
+    const teams = await fetchAllTeams()
+    expect(calls).toEqual(['/api/teams', '/api/team-data?team=3', '/api/team-data?team=4'])
+    expect(teams.map((t) => [t.id, t.name])).toEqual([[3, 'SprintProof Team'], [4, 'Team Nova']])
+    expect(teams[0].data.members).toHaveLength(2)
   })
 
   it('passes the server\'s error message on', async () => {

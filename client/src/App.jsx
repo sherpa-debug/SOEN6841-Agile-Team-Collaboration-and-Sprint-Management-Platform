@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import './App.css'
 import TopBar from './components/TopBar.jsx'
 import Board from './components/Board.jsx'
@@ -6,32 +6,30 @@ import RubricCoverage from './components/RubricCoverage.jsx'
 import TaskPanel from './components/TaskPanel.jsx'
 import NewTaskDialog from './components/NewTaskDialog.jsx'
 import NewSprintDialog from './components/NewSprintDialog.jsx'
+import TeamsOverview from './components/TeamsOverview.jsx'
 import RubricDialog from './components/RubricDialog.jsx'
 import Dashboard from './components/Dashboard.jsx'
 import AuthGate from './components/AuthGate.jsx'
 import TeamInviteDialog from './components/TeamInviteDialog.jsx'
 import CheckIn from './components/CheckIn.jsx'
 import DrillDown from './components/DrillDown.jsx'
-import { SAMPLE_CRITERIA, SPRINTS } from './data/sampleData.js'
-import { DEMO_AI_LOG, DEMO_TASKS } from './data/demoData.js'
-import { DEMO_COMMITS, DEMO_PULL_REQUESTS } from './data/demoWork.js'
+import { DEMO_TEAMS, SAVED_DEMO_TEAM, demoTeamData, demoTeamName } from './data/demoTeams.js'
 import { linkWork } from './lib/contribution.js'
 import { unlinkedInSprint, workCountsByTask, workForTask } from './lib/linkedWork.js'
-import { createTask, loadTasks, nextKey, saveTasks, updateTask } from './lib/tasks.js'
-import { createSprint, loadSprints, saveSprints } from './lib/sprints.js'
+import { createTask, nextKey, saveTasks, updateTask } from './lib/tasks.js'
+import { createSprint, saveSprints } from './lib/sprints.js'
 import { apiRequest } from './lib/api.js'
 import { ALL_TEAMS, authorize } from './lib/access.js'
 import { DEMO_SESSION } from './lib/auth.js'
 import {
   cleanCriteria,
-  loadCriteria,
   removeMissingCriteria,
   rubricCoverage,
   saveCriteria,
   toggleCriterion,
 } from './lib/rubric.js'
-import { addAiEntry, aiCount, aiCountByTask, entriesForTask, loadAiLog, removeAiEntry, saveAiLog } from './lib/aiLog.js'
-import { loadCheckins, saveCheckinForm, saveCheckins, teammatesOf } from './lib/checkin.js'
+import { addAiEntry, aiCount, aiCountByTask, entriesForTask, removeAiEntry, saveAiLog } from './lib/aiLog.js'
+import { saveCheckinForm, saveCheckins, teammatesOf } from './lib/checkin.js'
 import {
   addAiEntryOnServer,
   createSprintOnServer,
@@ -54,19 +52,18 @@ function viewFromHash() {
   return VIEWS.includes(view) ? view : 'board'
 }
 
-// A TA or instructor opens one team with ?team=<id> in the address (the TA view links there)
+// A TA or instructor opens one team with ?team=<id> in the address ("Open team" on All teams)
 function teamFromAddress() {
   return new URLSearchParams(window.location.search).get('team')
 }
 
-// Demo mode keeps its data in the browser: read it back from there
-function demoData() {
-  return {
-    tasks: loadTasks(DEMO_TASKS),
-    criteria: loadCriteria(SAMPLE_CRITERIA),
-    aiLog: loadAiLog(DEMO_AI_LOG),
-    checkins: loadCheckins([]),
-  }
+// Change ?team= in the address without reloading the page (the browser's back button still works)
+function setTeamInAddress(teamId) {
+  const url = new URL(window.location.href)
+  if (teamId == null) url.searchParams.delete('team')
+  else url.searchParams.set('team', teamId)
+  url.hash = teamId == null ? '' : 'board'
+  window.history.pushState(null, '', url)
 }
 
 // "2026-11-09" -> "Nov 9"
@@ -84,18 +81,23 @@ export default function App() {
       : ''
   ))
   const [isInviteOpen, setIsInviteOpen] = useState(false)
-  const [tasks, setTasks] = useState(() => loadTasks(DEMO_TASKS))
-  const [criteria, setCriteria] = useState(() => loadCriteria(SAMPLE_CRITERIA))
-  const [aiLog, setAiLog] = useState(() => loadAiLog(DEMO_AI_LOG))
-  const [checkins, setCheckins] = useState(() => loadCheckins([]))
-  const [demoSprints, setDemoSprints] = useState(() => loadSprints(SPRINTS)) // demo mode only
+  // Demo mode starts on our own project, as saved in this browser
+  const [firstDemo] = useState(() => demoTeamData(SAVED_DEMO_TEAM))
+  const [demoTeamId, setDemoTeamId] = useState(SAVED_DEMO_TEAM) // which demo team is on screen
+  const [tasks, setTasks] = useState(firstDemo.tasks)
+  const [criteria, setCriteria] = useState(firstDemo.criteria)
+  const [aiLog, setAiLog] = useState(firstDemo.aiLog)
+  const [checkins, setCheckins] = useState(firstDemo.checkins)
+  const [demoSprints, setDemoSprints] = useState(firstDemo.sprints) // demo mode only
+  const [demoWork, setDemoWork] = useState({ commits: firstDemo.commits, pullRequests: firstDemo.pullRequests })
+  const [viewedTeamId, setViewedTeamId] = useState(teamFromAddress) // TA or instructor: the team opened
   // A real sign-in loads the team from the API: its members, sprints and synced commits and PRs
   const [serverTeam, setServerTeam] = useState(null) // { members, sprints, currentUserId }
   const [serverWork, setServerWork] = useState({ commits: [], pullRequests: [], sync: null })
   const [loaded, setLoaded] = useState({ key: null, error: '' }) // which load finished, and how
   const [reloads, setReloads] = useState(0) // "Try again" after a failed load
   const [notice, setNotice] = useState('') // a change the server refused or could not save
-  const [sprintId, setSprintId] = useState(SPRINTS[0].id) // a sprint id, or 'backlog'
+  const [sprintId, setSprintId] = useState(() => currentSprintId(firstDemo.sprints)) // a sprint id, or 'backlog'
   const [openKey, setOpenKey] = useState(null) // task shown in the side panel
   const [isCreating, setIsCreating] = useState(false) // "New task" dialog open?
   const [isCreatingSprint, setIsCreatingSprint] = useState(false) // "New sprint" dialog open?
@@ -122,6 +124,35 @@ export default function App() {
     }
   }, [])
 
+  // Put one demo team's data on the screens (demo mode only)
+  const showDemoTeam = useCallback((id) => {
+    const data = demoTeamData(id)
+    setDemoTeamId(id)
+    setTasks(data.tasks)
+    setCriteria(data.criteria)
+    setAiLog(data.aiLog)
+    setCheckins(data.checkins)
+    setDemoSprints(data.sprints)
+    setDemoWork({ commits: data.commits, pullRequests: data.pullRequests })
+    setSprintId(currentSprintId(data.sprints) ?? BACKLOG)
+    setOpenKey(null)
+  }, [])
+
+  const demoMode = Boolean(session?.demo)
+
+  // The browser's back and forward buttons move between All teams and a team
+  useEffect(() => {
+    const handleBack = () => {
+      const id = teamFromAddress()
+      setViewedTeamId(id)
+      setView(viewFromHash())
+      setOpenKey(null)
+      if (demoMode && id) showDemoTeam(id)
+    }
+    window.addEventListener('popstate', handleBack)
+    return () => window.removeEventListener('popstate', handleBack)
+  }, [demoMode, showDemoTeam])
+
   // Follow the Board / Dashboard / Check-in links (and the browser's back button)
   useEffect(() => {
     const handleHash = () => {
@@ -134,13 +165,15 @@ export default function App() {
 
   // Real sign-in (not demo) with a team: the data lives on the server, not in this browser
   const live = Boolean(session && !session.demo && session.team)
-  const loadKey = live ? `${session.team.id}:${teamFromAddress() ?? ''}:${reloads}` : null
+  // TAs and instructors reach every team: first the All teams page, then the team they open
+  const staff = session?.team?.id === ALL_TEAMS
+  const onAllTeams = staff && viewedTeamId == null
+  const loadKey = live && !onAllTeams ? `${session.team.id}:${viewedTeamId ?? ''}:${reloads}` : null
 
   useEffect(() => {
     if (!loadKey) return undefined
     let active = true
-    const staff = session.team.id === ALL_TEAMS
-    fetchTeamData(staff ? teamFromAddress() : undefined)
+    fetchTeamData(staff ? viewedTeamId : undefined)
       .then((data) => {
         if (!active) return
         setTasks(data.tasks)
@@ -148,7 +181,7 @@ export default function App() {
         setAiLog(data.aiLog)
         setCheckins(data.checkins)
         setServerWork({ commits: data.commits, pullRequests: data.pullRequests, sync: data.sync })
-        setServerTeam({ members: data.members, sprints: data.sprints, currentUserId: data.currentUserId })
+        setServerTeam({ name: data.team?.name, members: data.members, sprints: data.sprints, currentUserId: data.currentUserId })
         setSprintId(currentSprintId(data.sprints) ?? BACKLOG)
         setLoaded({ key: loadKey, error: '' })
       })
@@ -160,25 +193,31 @@ export default function App() {
     }
   }, [loadKey]) // eslint-disable-line react-hooks/exhaustive-deps -- loadKey already holds the team id
 
-  // Demo mode saves every change in the browser (T2: a task keeps its key and status after a reload).
-  // With a real sign-in the server saves them instead.
-  useEffect(() => {
-    if (!live) saveTasks(tasks)
-  }, [tasks, live])
+  // Demo mode saves every change to our own project in the browser (T2: a task keeps its key and
+  // status after a reload); Team Alpha resets on reload. With a real sign-in the server saves them.
+  const saveDemo = !live && demoTeamId === SAVED_DEMO_TEAM
 
   useEffect(() => {
-    if (!live) saveCriteria(criteria)
-  }, [criteria, live])
+    if (saveDemo) saveTasks(tasks)
+  }, [tasks, saveDemo])
 
   useEffect(() => {
-    if (!live) saveAiLog(aiLog)
-  }, [aiLog, live])
+    if (saveDemo) saveCriteria(criteria)
+  }, [criteria, saveDemo])
 
   useEffect(() => {
-    if (!live) saveCheckins(checkins)
-  }, [checkins, live])
+    if (saveDemo) saveAiLog(aiLog)
+  }, [aiLog, saveDemo])
+
+  useEffect(() => {
+    if (saveDemo) saveCheckins(checkins)
+  }, [checkins, saveDemo])
 
   const team = live && serverTeam ? serverTeam : { ...DEMO_TEAM, sprints: demoSprints }
+  // The team on screen: a TA sees the team they opened, a student their own
+  const teamName = staff ? (live ? serverTeam?.name : demoTeamName(demoTeamId)) : session?.team?.name
+  // Where the dashboard's commits and PRs come from
+  const workSource = live ? 'live' : (DEMO_TEAMS.find((t) => t.id === demoTeamId)?.work ?? 'snapshot')
   const loading = live && loaded.key !== loadKey
   const loadError = live && loaded.key === loadKey ? loaded.error : ''
 
@@ -204,7 +243,7 @@ export default function App() {
   const sprintAiCount = aiCount(aiLog, visibleTasks.map((t) => t.key)) // T6: the count
   const work = live
     ? linkWork(serverWork.commits, serverWork.pullRequests, tasks) // synced from GitHub (SP-9)
-    : linkWork(DEMO_COMMITS, DEMO_PULL_REQUESTS, tasks) // demo mode: snapshot of our repository
+    : linkWork(demoWork.commits, demoWork.pullRequests, tasks) // demo mode: repository snapshot or sample
   const unlinked = sprint ? unlinkedInSprint(work, sprint) : [] // FR4: work with no task key
 
   // Every change shows on screen at once. With a real sign-in it is then sent to the server:
@@ -235,7 +274,7 @@ export default function App() {
     setOpenKey(null)
     if (!live) {
       setDemoSprints(next)
-      saveSprints(next) // saved only once a sprint is added, so the built-in sprints can still change
+      if (saveDemo) saveSprints(next) // saved only once a sprint is added, so the built-in sprints can still change
       return
     }
     const setSprints = (change) => setServerTeam((current) => ({ ...current, sprints: change(current.sprints) }))
@@ -348,18 +387,30 @@ export default function App() {
   function handleSessionChange(nextSession) {
     setSession(nextSession)
     setAuthError('')
+    // Joining a demo team (ALPHA24 or SPRINT1) shows that team's data
+    const joined = nextSession?.demo ? nextSession.team?.id : null
+    if (joined && joined !== ALL_TEAMS && joined !== demoTeamId) showDemoTeam(joined)
+  }
+
+  // TA or instructor: open one team from All teams, read-only, and come back
+  function openTeam(id) {
+    setTeamInAddress(id)
+    setViewedTeamId(String(id))
+    setView('board')
+    setOpenKey(null)
+    if (!live) showDemoTeam(id)
+  }
+
+  function showAllTeams() {
+    setTeamInAddress(null)
+    setViewedTeamId(null)
+    setOpenKey(null)
   }
 
   // Leaving a real sign-in puts this browser's demo data back on the screens
   function backToDemoData() {
-    const demo = demoData()
-    setTasks(demo.tasks)
-    setCriteria(demo.criteria)
-    setAiLog(demo.aiLog)
-    setCheckins(demo.checkins)
+    showDemoTeam(SAVED_DEMO_TEAM)
     setServerTeam(null)
-    setSprintId(SPRINTS[0].id)
-    setOpenKey(null)
     setNotice('')
   }
 
@@ -390,8 +441,17 @@ export default function App() {
       />
   }
 
+  if (onAllTeams) {
+    return (
+      <TeamContext.Provider value={team}>
+        <TopBar overview session={session} readOnly={readOnly} role={session.role} onSignOut={handleSignOut} />
+        <TeamsOverview live={live} onOpen={openTeam} />
+      </TeamContext.Provider>
+    )
+  }
+
   if (loading) {
-    return <main className="auth-page" aria-busy="true"><div className="auth-card">Loading {session.team.name}…</div></main>
+    return <main className="auth-page" aria-busy="true"><div className="auth-card">Loading {staff ? 'the team' : session.team.name}…</div></main>
   }
 
   if (loadError) {
@@ -422,6 +482,8 @@ export default function App() {
         onSprintChange={handleSprintChange}
         onSignOut={handleSignOut}
         onInvite={session.demo ? undefined : () => setIsInviteOpen(true)}
+        teamName={teamName}
+        onAllTeams={staff ? showAllTeams : undefined}
       />
 
       {notice && (
@@ -442,7 +504,7 @@ export default function App() {
             aiLog={aiLog}
             criteria={criteria}
             checkins={checkins}
-            sampleWork={!live}
+            workSource={workSource}
             sync={serverWork.sync}
           />
         </main>
