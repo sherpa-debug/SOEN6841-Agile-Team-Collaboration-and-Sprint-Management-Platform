@@ -1327,3 +1327,23 @@
 .read-only-note {
   margin: 0 0 12px;
 }
+
+/* A change the server refused or could not save (Sprint 2: screens connected to the API) */
+.app-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: min(1232px, calc(100% - 48px));
+  margin: 12px auto 0;
+  padding: 10px 14px;
+  border-left: 4px solid var(--brand);
+  border-radius: 8px;
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+  font-size: 14px;
+}
+
+.app-notice .link-button {
+  flex-shrink: 0;
+}

@@ -1,4 +1,4 @@
-import { MEMBERS } from '../data/sampleData.js'
+import { memberName, useTeam } from '../teamContext.js'
 
 // "2026-11-17T18:30" -> "Nov 17"
 function formatDay(value) {
@@ -7,6 +7,7 @@ function formatDay(value) {
 
 // Commits and pull requests linked to a task by its key (FR4, D3 Fig. 4)
 export default function LinkedWork({ taskKey, items }) {
+  const { members } = useTeam()
   return (
     <div className="panel-section">
       <h3 className="section-label">
@@ -26,7 +27,7 @@ export default function LinkedWork({ taskKey, items }) {
               <code>{item.id}</code>
               <span className="linked-label">{item.label}</span>
               <span className="linked-meta">
-                {MEMBERS.find((m) => m.id === item.authorId)?.name ?? 'Unknown'} · {formatDay(item.date)}
+                {memberName(members, item.authorId)} · {formatDay(item.date)}
               </span>
             </li>
           ))}

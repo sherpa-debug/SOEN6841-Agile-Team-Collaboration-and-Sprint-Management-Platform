@@ -46,10 +46,10 @@ const sumPoints = (tasks) => tasks.reduce((sum, t) => sum + (t.points ?? 0), 0)
 
 // Commits and PRs become work items, linked to a task by a key (FR4, T4).
 // Where the key is looked for, in order (the first key that belongs to a real task wins):
-//   PR:     branch name, then title
-//   commit: its own message, then the PR it belongs to (prNumber: that PR's branch and
-//           title), then its own branch name
-// `branch` and `prNumber` are optional, so data without them (the sample data) links
+//   PR:     the key the server's sync already found (taskKey), then branch name, then title
+//   commit: the key the server's sync already found (taskKey), then its own message, then the
+//           PR it belongs to (prNumber: that PR's branch and title), then its own branch name
+// `taskKey`, `branch` and `prNumber` are optional, so data without them (the sample data) links
 // exactly as before. A commit with no known key anywhere stays in "unlinked work".
 export function linkWork(commits, pullRequests, tasks) {
   const keys = new Set(tasks.map((t) => t.key))
@@ -61,7 +61,7 @@ export function linkWork(commits, pullRequests, tasks) {
       label: c.message,
       authorId: c.authorId,
       date: c.date,
-      texts: [c.message, ...(prTexts.get(c.prNumber) ?? []), c.branch],
+      texts: [c.taskKey, c.message, ...(prTexts.get(c.prNumber) ?? []), c.branch],
     })),
     ...pullRequests.map((p) => ({
       kind: 'pr',
@@ -69,7 +69,7 @@ export function linkWork(commits, pullRequests, tasks) {
       label: p.title,
       authorId: p.authorId,
       date: p.date,
-      texts: [p.branch, p.title],
+      texts: [p.taskKey, p.branch, p.title],
     })),
   ]
   return items.map(({ texts, ...item }) => ({ ...item, taskKey: resolveKey(texts, keys) }))

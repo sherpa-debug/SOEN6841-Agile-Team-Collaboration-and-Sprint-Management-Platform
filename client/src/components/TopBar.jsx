@@ -1,9 +1,10 @@
 import Avatar from './Avatar.jsx'
 import Logo from './Logo.jsx'
-import { SPRINTS } from '../data/sampleData.js'
+import { useTeam } from '../teamContext.js'
 
 export default function TopBar({ view, sprintId, session, readOnly = false, role, onSprintChange, onSignOut, onInvite }) {
-  const me = { id: 1, name: session.name, avatarUrl: session.avatarUrl }
+  const { sprints, currentUserId } = useTeam()
+  const me = { id: currentUserId ?? 1, name: session.name, avatarUrl: session.avatarUrl }
 
   function handleChange(event) {
     const value = event.target.value
@@ -47,7 +48,7 @@ export default function TopBar({ view, sprintId, session, readOnly = false, role
           Sprint
         </label>
         <select id="sprint-select" className="sprint-select" value={String(sprintId)} onChange={handleChange}>
-          {SPRINTS.map((s) => (
+          {sprints.map((s) => (
             <option key={s.id} value={s.id}>
               Sprint {s.number}
             </option>

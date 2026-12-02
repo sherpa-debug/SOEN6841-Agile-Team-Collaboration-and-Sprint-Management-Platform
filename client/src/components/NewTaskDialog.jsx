@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
 import CriteriaPicker from './CriteriaPicker.jsx'
-import { CURRENT_USER_ID, MEMBERS, POINT_OPTIONS, TASK_TYPES } from '../data/sampleData.js'
+import { POINT_OPTIONS, TASK_TYPES } from '../data/sampleData.js'
+import { useTeam } from '../teamContext.js'
 
 // Form to create a task. The key (SP-n) is given automatically.
 export default function NewTaskDialog({ nextKey, criteria, onCreate, onCancel }) {
+  const { members, currentUserId } = useTeam()
   const [title, setTitle] = useState('')
   const [points, setPoints] = useState(3)
-  const [assigneeId, setAssigneeId] = useState(CURRENT_USER_ID)
+  const [assigneeId, setAssigneeId] = useState(currentUserId)
   const [type, setType] = useState('Implementation')
   const [tagged, setTagged] = useState([])
   const cleanTitle = title.trim()
@@ -64,7 +66,7 @@ export default function NewTaskDialog({ nextKey, criteria, onCreate, onCancel })
               onChange={(e) => setAssigneeId(e.target.value === '' ? null : Number(e.target.value))}
             >
               <option value="">Unassigned</option>
-              {MEMBERS.map((m) => (
+              {members.map((m) => (
                 <option key={m.id} value={m.id}>
                   {m.name}
                 </option>

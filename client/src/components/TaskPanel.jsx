@@ -2,7 +2,8 @@ import { useEffect } from 'react'
 import CriteriaPicker from './CriteriaPicker.jsx'
 import AiLogSection from './AiLogSection.jsx'
 import LinkedWork from './LinkedWork.jsx'
-import { MEMBERS, POINT_OPTIONS, SPRINTS, STATUSES, TASK_TYPES } from '../data/sampleData.js'
+import { POINT_OPTIONS, STATUSES, TASK_TYPES } from '../data/sampleData.js'
+import { useTeam } from '../teamContext.js'
 
 function Field({ label, children }) {
   return (
@@ -26,6 +27,7 @@ export default function TaskPanel({
   onRemoveAi,
   onClose,
 }) {
+  const { members, sprints } = useTeam()
   useEffect(() => {
     const handleKey = (event) => {
       if (event.key === 'Escape') onClose()
@@ -70,7 +72,7 @@ export default function TaskPanel({
                 value={task.sprintId ?? 'backlog'}
                 onChange={(e) => onChange({ sprintId: e.target.value === 'backlog' ? null : Number(e.target.value) })}
               >
-                {SPRINTS.map((s) => (
+                {sprints.map((s) => (
                   <option key={s.id} value={s.id}>
                     Sprint {s.number}
                   </option>
@@ -85,7 +87,7 @@ export default function TaskPanel({
                 onChange={(e) => onChange({ assigneeId: e.target.value === '' ? null : Number(e.target.value) })}
               >
                 <option value="">Unassigned</option>
-                {MEMBERS.map((m) => (
+                {members.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.name}
                   </option>

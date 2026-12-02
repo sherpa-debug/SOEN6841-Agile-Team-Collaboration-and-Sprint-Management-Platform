@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import Avatar from './Avatar.jsx'
 import DrillDown from './DrillDown.jsx'
-import { MEMBERS } from '../data/sampleData.js'
+import { useTeam } from '../teamContext.js'
 import { memberMeasures, sprintSummary } from '../lib/contribution.js'
 
 // A number that opens the items behind it
@@ -14,7 +14,9 @@ function Metric({ value, label, onOpen, className = '' }) {
 }
 
 // Contribution dashboard (FR5, FR9, NFR5): six measures per member, never one score
-export default function Dashboard({ sprint, tasks, work, aiLog, criteria, checkins }) {
+// sampleWork: true in demo mode, where commits and PRs are sample data
+export default function Dashboard({ sprint, tasks, work, aiLog, criteria, checkins, sampleWork = true }) {
+  const { members } = useTeam()
   const [drill, setDrill] = useState(null)
 
   if (!sprint) {
@@ -27,7 +29,7 @@ export default function Dashboard({ sprint, tasks, work, aiLog, criteria, checki
   }
 
   const summary = sprintSummary({ sprint, tasks, work, aiLog })
-  const rows = MEMBERS.map((member) => ({ member, m: memberMeasures({ member, sprint, tasks, work, aiLog, checkins }) }))
+  const rows = members.map((member) => ({ member, m: memberMeasures({ member, sprint, tasks, work, aiLog, checkins }) }))
   const maxPoints = Math.max(1, ...rows.map((r) => r.m.storyPoints.value))
   const open = (title, subtitle, type, items) => setDrill({ title, subtitle, type, items })
   const sprintName = `Sprint ${sprint.number}`
@@ -42,8 +44,14 @@ export default function Dashboard({ sprint, tasks, work, aiLog, criteria, checki
       </div>
 
       <p className="notice" role="note">
-        Commits and pull requests are <strong>sample data</strong> until GitHub sync (SP-9) is connected. Peer
-        ratings come from submitted check-ins.
+        {sampleWork ? (
+          <>
+            Demo mode: commits and pull requests are <strong>sample data</strong>.
+          </>
+        ) : (
+          <>Commits and pull requests come from the team&apos;s GitHub repository (synced every 10 minutes).</>
+        )}{' '}
+        Peer ratings come from submitted check-ins.
       </p>
 
       <div className="tiles">

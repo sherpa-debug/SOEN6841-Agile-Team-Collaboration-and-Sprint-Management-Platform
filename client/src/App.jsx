@@ -11,13 +11,13 @@ import AuthGate from './components/AuthGate.jsx'
 import TeamInviteDialog from './components/TeamInviteDialog.jsx'
 import CheckIn from './components/CheckIn.jsx'
 import DrillDown from './components/DrillDown.jsx'
-import { CURRENT_USER_ID, MEMBERS, SAMPLE_AI_LOG, SAMPLE_CRITERIA, SAMPLE_TASKS, SPRINTS } from './data/sampleData.js'
+import { SAMPLE_AI_LOG, SAMPLE_CRITERIA, SAMPLE_TASKS, SPRINTS } from './data/sampleData.js'
 import { SAMPLE_COMMITS, SAMPLE_PULL_REQUESTS } from './data/sampleWork.js'
 import { linkWork } from './lib/contribution.js'
 import { unlinkedInSprint, workCountsByTask, workForTask } from './lib/linkedWork.js'
 import { createTask, loadTasks, nextKey, saveTasks, updateTask } from './lib/tasks.js'
 import { apiRequest } from './lib/api.js'
-import { authorize } from './lib/access.js'
+import { ALL_TEAMS, authorize } from './lib/access.js'
 import { DEMO_SESSION } from './lib/auth.js'
 import {
   cleanCriteria,
@@ -29,6 +29,17 @@ import {
 } from './lib/rubric.js'
 import { addAiEntry, aiCount, aiCountByTask, entriesForTask, loadAiLog, removeAiEntry, saveAiLog } from './lib/aiLog.js'
 import { loadCheckins, saveCheckinForm, saveCheckins, teammatesOf } from './lib/checkin.js'
+import {
+  addAiEntryOnServer,
+  createTaskOnServer,
+  currentSprintId,
+  fetchTeamData,
+  removeAiEntryOnServer,
+  saveCheckinsOnServer,
+  saveCriteriaOnServer,
+  updateTaskOnServer,
+} from './lib/teamApi.js'
+import { DEMO_TEAM, TeamContext } from './teamContext.js'
 
 const BACKLOG = 'backlog'
 
@@ -37,6 +48,21 @@ const VIEWS = ['board', 'dashboard', 'checkin']
 function viewFromHash() {
   const view = window.location.hash.replace('#', '')
   return VIEWS.includes(view) ? view : 'board'
+}
+
+// A TA or instructor opens one team with ?team=<id> in the address (the TA view links there)
+function teamFromAddress() {
+  return new URLSearchParams(window.location.search).get('team')
+}
+
+// Demo mode keeps its data in the browser: read it back from there
+function demoData() {
+  return {
+    tasks: loadTasks(SAMPLE_TASKS),
+    criteria: loadCriteria(SAMPLE_CRITERIA),
+    aiLog: loadAiLog(SAMPLE_AI_LOG),
+    checkins: loadCheckins([]),
+  }
 }
 
 // "2026-11-09" -> "Nov 9"
@@ -58,6 +84,12 @@ export default function App() {
   const [criteria, setCriteria] = useState(() => loadCriteria(SAMPLE_CRITERIA))
   const [aiLog, setAiLog] = useState(() => loadAiLog(SAMPLE_AI_LOG))
   const [checkins, setCheckins] = useState(() => loadCheckins([]))
+  // A real sign-in loads the team from the API: its members, sprints and synced commits and PRs
+  const [serverTeam, setServerTeam] = useState(null) // { members, sprints, currentUserId }
+  const [serverWork, setServerWork] = useState({ commits: [], pullRequests: [] })
+  const [loaded, setLoaded] = useState({ key: null, error: '' }) // which load finished, and how
+  const [reloads, setReloads] = useState(0) // "Try again" after a failed load
+  const [notice, setNotice] = useState('') // a change the server refused or could not save
   const [sprintId, setSprintId] = useState(SPRINTS[0].id) // a sprint id, or 'backlog'
   const [openKey, setOpenKey] = useState(null) // task shown in the side panel
   const [isCreating, setIsCreating] = useState(false) // "New task" dialog open?
@@ -94,83 +126,183 @@ export default function App() {
     return () => window.removeEventListener('hashchange', handleHash)
   }, [])
 
-  // Save every change (T2: a task keeps its key and status after a reload)
-  useEffect(() => {
-    saveTasks(tasks)
-  }, [tasks])
+  // Real sign-in (not demo) with a team: the data lives on the server, not in this browser
+  const live = Boolean(session && !session.demo && session.team)
+  const loadKey = live ? `${session.team.id}:${teamFromAddress() ?? ''}:${reloads}` : null
 
   useEffect(() => {
-    saveCriteria(criteria)
-  }, [criteria])
+    if (!loadKey) return undefined
+    let active = true
+    const staff = session.team.id === ALL_TEAMS
+    fetchTeamData(staff ? teamFromAddress() : undefined)
+      .then((data) => {
+        if (!active) return
+        setTasks(data.tasks)
+        setCriteria(data.criteria)
+        setAiLog(data.aiLog)
+        setCheckins(data.checkins)
+        setServerWork({ commits: data.commits, pullRequests: data.pullRequests })
+        setServerTeam({ members: data.members, sprints: data.sprints, currentUserId: data.currentUserId })
+        setSprintId(currentSprintId(data.sprints) ?? BACKLOG)
+        setLoaded({ key: loadKey, error: '' })
+      })
+      .catch((error) => {
+        if (active) setLoaded({ key: loadKey, error: error.message })
+      })
+    return () => {
+      active = false
+    }
+  }, [loadKey]) // eslint-disable-line react-hooks/exhaustive-deps -- loadKey already holds the team id
+
+  // Demo mode saves every change in the browser (T2: a task keeps its key and status after a reload).
+  // With a real sign-in the server saves them instead.
+  useEffect(() => {
+    if (!live) saveTasks(tasks)
+  }, [tasks, live])
 
   useEffect(() => {
-    saveAiLog(aiLog)
-  }, [aiLog])
+    if (!live) saveCriteria(criteria)
+  }, [criteria, live])
 
   useEffect(() => {
-    saveCheckins(checkins)
-  }, [checkins])
+    if (!live) saveAiLog(aiLog)
+  }, [aiLog, live])
+
+  useEffect(() => {
+    if (!live) saveCheckins(checkins)
+  }, [checkins, live])
+
+  const team = live && serverTeam ? serverTeam : DEMO_TEAM
+  const loading = live && loaded.key !== loadKey
+  const loadError = live && loaded.key === loadKey ? loaded.error : ''
+
+  // Show what went wrong, and put the screen back the way it was before the change
+  function failed(undo) {
+    return (error) => {
+      undo()
+      setNotice(`Not saved: ${error.message}`)
+    }
+  }
 
   // Role check (NFR3, T7, T12). Staff are read-only; a student reaches only their own team.
   // This decides what the screen shows; the API must repeat the same check on every request.
   const can = (action) => authorize(session, { action, teamId: session?.team?.id }).ok
   const readOnly = !can('update')
 
-  const sprint = SPRINTS.find((s) => s.id === sprintId)
+  const sprint = team.sprints.find((s) => s.id === sprintId)
   const visibleTasks = tasks.filter((t) => (sprintId === BACKLOG ? t.sprintId == null : t.sprintId === sprintId))
   const totalPoints = visibleTasks.reduce((sum, t) => sum + t.points, 0)
   const donePoints = visibleTasks.filter((t) => t.status === 'done').reduce((sum, t) => sum + t.points, 0)
   const openTask = tasks.find((t) => t.key === openKey)
   const coverage = rubricCoverage(tasks, criteria) // T3: which criteria have tasks
   const sprintAiCount = aiCount(aiLog, visibleTasks.map((t) => t.key)) // T6: the count
-  const work = linkWork(SAMPLE_COMMITS, SAMPLE_PULL_REQUESTS, tasks) // sample until GitHub sync (SP-9)
+  const work = live
+    ? linkWork(serverWork.commits, serverWork.pullRequests, tasks) // synced from GitHub (SP-9)
+    : linkWork(SAMPLE_COMMITS, SAMPLE_PULL_REQUESTS, tasks) // demo mode: sample commits and PRs
   const unlinked = sprint ? unlinkedInSprint(work, sprint) : [] // FR4: work with no task key
+
+  // Every change shows on screen at once. With a real sign-in it is then sent to the server:
+  // the server's answer replaces it, and if the server refuses, the screen goes back.
 
   function handleCreate(fields) {
     if (!can('create')) return
-    setTasks((current) => createTask(current, { ...fields, sprintId: sprintId === BACKLOG ? null : sprintId }))
+    const before = tasks
+    const created = createTask(tasks, { ...fields, sprintId: sprintId === BACKLOG ? null : sprintId })
+    const draft = created.at(-1)
+    setTasks(created)
     setIsCreating(false)
+    if (!live) return
+    const { key: draftKey, ...newTask } = draft // the server gives the key
+    createTaskOnServer(newTask)
+      .then((task) => setTasks((current) => current.map((t) => (t.key === draftKey ? task : t))))
+      .catch(failed(() => setTasks(before)))
+  }
+
+  function sendTaskChanges(key, changes, before) {
+    if (!live) return
+    updateTaskOnServer(key, changes)
+      .then((task) => setTasks((current) => current.map((t) => (t.key === key ? task : t))))
+      .catch(failed(() => setTasks(before)))
   }
 
   function handleUpdate(key, changes) {
     if (!can('update')) return
-    setTasks((current) => updateTask(current, key, changes))
+    const before = tasks
+    setTasks(updateTask(tasks, key, changes))
+    sendTaskChanges(key, changes, before)
   }
 
   function handleToggleCriterion(key, criterionId) {
     if (!can('update')) return
-    setTasks((current) => toggleCriterion(current, key, criterionId))
+    const before = tasks
+    const next = toggleCriterion(tasks, key, criterionId)
+    setTasks(next)
+    sendTaskChanges(key, { criteria: next.find((t) => t.key === key).criteria }, before)
   }
 
   function handleAddAi(taskKey, fields) {
     if (!can('create')) return
-    setAiLog((current) => addAiEntry(current, { ...fields, taskKey }))
+    const before = aiLog
+    const next = addAiEntry(aiLog, { ...fields, taskKey })
+    if (next === aiLog) return // missing tool or purpose: nothing added
+    const draft = next.at(-1)
+    setAiLog(next)
+    if (!live) return
+    // The server gives the id and the date
+    const { taskKey: key, userId, tool, purpose, verified, check } = draft
+    addAiEntryOnServer({ taskKey: key, userId, tool, purpose, verified, check })
+      .then((entry) => setAiLog((current) => current.map((e) => (e.id === draft.id ? entry : e))))
+      .catch(failed(() => setAiLog(before)))
   }
 
   function handleRemoveAi(id) {
     if (!can('delete')) return
-    setAiLog((current) => removeAiEntry(current, id))
+    const before = aiLog
+    setAiLog(removeAiEntry(aiLog, id))
+    if (!live) return
+    removeAiEntryOnServer(id).catch(failed(() => setAiLog(before)))
   }
 
   function handleSaveCheckin(entries, submit) {
     if (!can('create')) return { forbidden: 'TAs and instructors have read-only access.' }
+    const before = checkins
+    const raterId = team.currentUserId
     const result = saveCheckinForm(checkins, {
       sprintId: sprint.id,
-      raterId: CURRENT_USER_ID,
-      teammates: teammatesOf(MEMBERS, CURRENT_USER_ID),
+      raterId,
+      teammates: teammatesOf(team.members, raterId),
       entries,
       submit,
     })
+    if (Object.keys(result.errors).length > 0) return result.errors
     setCheckins(result.checkins)
+    if (live) {
+      const mine = result.checkins
+        .filter((c) => c.sprintId === sprint.id && c.raterId === raterId)
+        .map(({ rateeId, rating, comment }) => ({ rateeId, rating, comment }))
+      saveCheckinsOnServer({ sprintId: sprint.id, entries: mine, submit })
+        .then(setCheckins)
+        .catch(failed(() => setCheckins(before)))
+    }
     return result.errors
   }
 
   function handleSaveRubric(list) {
     if (!can('update')) return
+    const before = { criteria, tasks }
     const cleaned = cleanCriteria(list)
     setCriteria(cleaned)
-    setTasks((current) => removeMissingCriteria(current, cleaned))
+    setTasks(removeMissingCriteria(tasks, cleaned))
     setIsEditingRubric(false)
+    if (!live) return
+    saveCriteriaOnServer(cleaned)
+      .then(setCriteria)
+      .catch(
+        failed(() => {
+          setCriteria(before.criteria)
+          setTasks(before.tasks)
+        }),
+      )
   }
 
   function handleSprintChange(id) {
@@ -183,6 +315,19 @@ export default function App() {
     setAuthError('')
   }
 
+  // Leaving a real sign-in puts this browser's demo data back on the screens
+  function backToDemoData() {
+    const demo = demoData()
+    setTasks(demo.tasks)
+    setCriteria(demo.criteria)
+    setAiLog(demo.aiLog)
+    setCheckins(demo.checkins)
+    setServerTeam(null)
+    setSprintId(SPRINTS[0].id)
+    setOpenKey(null)
+    setNotice('')
+  }
+
   async function handleSignOut() {
     if (session?.demo) {
       handleSessionChange(null)
@@ -190,6 +335,7 @@ export default function App() {
     }
     try {
       await apiRequest('/api/auth/logout', { method: 'POST' })
+      backToDemoData()
       handleSessionChange(null)
     } catch (error) {
       setAuthError(error.message)
@@ -209,8 +355,29 @@ export default function App() {
       />
   }
 
+  if (loading) {
+    return <main className="auth-page" aria-busy="true"><div className="auth-card">Loading {session.team.name}…</div></main>
+  }
+
+  if (loadError) {
+    return (
+      <main className="auth-page">
+        <section className="auth-card" aria-labelledby="load-error-title">
+          <h1 id="load-error-title">Could not load your team</h1>
+          <p className="auth-error" role="alert">{loadError}</p>
+          <button type="button" className="primary-button" onClick={() => setReloads((n) => n + 1)}>
+            Try again
+          </button>
+          <button type="button" className="link-button auth-signout" onClick={handleSignOut}>
+            Sign out
+          </button>
+        </section>
+      </main>
+    )
+  }
+
   return (
-    <>
+    <TeamContext.Provider value={team}>
       <TopBar
         view={view}
         sprintId={sprintId}
@@ -222,17 +389,34 @@ export default function App() {
         onInvite={session.demo ? undefined : () => setIsInviteOpen(true)}
       />
 
+      {notice && (
+        <div className="app-notice" role="alert">
+          <span>{notice}</span>
+          <button type="button" className="link-button" onClick={() => setNotice('')}>
+            Dismiss
+          </button>
+        </div>
+      )}
+
       {view === 'dashboard' ? (
         <main className="page">
-          <Dashboard sprint={sprint} tasks={tasks} work={work} aiLog={aiLog} criteria={criteria} checkins={checkins} />
+          <Dashboard
+            sprint={sprint}
+            tasks={tasks}
+            work={work}
+            aiLog={aiLog}
+            criteria={criteria}
+            checkins={checkins}
+            sampleWork={!live}
+          />
         </main>
       ) : view === 'checkin' ? (
         <main className="page">
           <CheckIn
             key={sprintId}
             sprint={sprint}
-            members={MEMBERS}
-            currentUserId={CURRENT_USER_ID}
+            members={team.members}
+            currentUserId={team.currentUserId}
             locked={readOnly}
             checkins={checkins}
             onSave={handleSaveCheckin}
@@ -329,6 +513,6 @@ export default function App() {
       {isInviteOpen && !readOnly && (
         <TeamInviteDialog teamName={session.team.name} onClose={() => setIsInviteOpen(false)} />
       )}
-    </>
+    </TeamContext.Provider>
   )
 }

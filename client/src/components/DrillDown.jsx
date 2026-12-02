@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { MEMBERS } from '../data/sampleData.js'
+import { memberName, useTeam } from '../teamContext.js'
 
 // "2026-11-17T18:30" -> "Nov 17, 18:30"
 function formatWhen(value) {
@@ -9,9 +9,14 @@ function formatWhen(value) {
   return value.includes('T') ? `${day}, ${time}` : day
 }
 
-const memberName = (id) => MEMBERS.find((m) => m.id === id)?.name ?? 'Unknown'
+// Member names come from the team on screen (sample team in demo mode, the real one after sign-in)
+function useName() {
+  const { members } = useTeam()
+  return (id) => memberName(members, id)
+}
 
 function TaskItem({ task, criteria }) {
+  const name = useName()
   const tags = criteria.filter((c) => (task.criteria ?? []).includes(c.id)).map((c) => c.name)
   return (
     <>
@@ -19,7 +24,7 @@ function TaskItem({ task, criteria }) {
         <strong>{task.key}</strong> · {task.title}
       </p>
       <p className="drill-meta">
-        {task.points} pts · {memberName(task.assigneeId)}
+        {task.points} pts · {name(task.assigneeId)}
         {tags.length > 0 && ` · ${tags.join(', ')}`}
       </p>
     </>
@@ -27,6 +32,7 @@ function TaskItem({ task, criteria }) {
 }
 
 function WorkItem({ item }) {
+  const name = useName()
   return (
     <>
       <p className="drill-main">
@@ -34,7 +40,7 @@ function WorkItem({ item }) {
         <code>{item.id}</code> {item.label}
       </p>
       <p className="drill-meta">
-        {memberName(item.authorId)} · {formatWhen(item.date)} ·{' '}
+        {name(item.authorId)} · {formatWhen(item.date)} ·{' '}
         {item.taskKey ? `linked to ${item.taskKey}` : <span className="unlinked">not linked to a task</span>}
       </p>
     </>
@@ -42,13 +48,14 @@ function WorkItem({ item }) {
 }
 
 function AiItem({ entry }) {
+  const name = useName()
   return (
     <>
       <p className="drill-main">
         <strong>{entry.tool}</strong> · {entry.purpose}
       </p>
       <p className="drill-meta">
-        {entry.taskKey} · {memberName(entry.userId)} · {entry.verified ? `checked: ${entry.check || 'yes'}` : 'not checked yet'}
+        {entry.taskKey} · {name(entry.userId)} · {entry.verified ? `checked: ${entry.check || 'yes'}` : 'not checked yet'}
       </p>
     </>
   )

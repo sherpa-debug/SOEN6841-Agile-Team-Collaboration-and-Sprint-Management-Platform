@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { AI_TOOLS, CURRENT_USER_ID, MEMBERS } from '../data/sampleData.js'
+import { AI_TOOLS } from '../data/sampleData.js'
+import { memberName, useTeam } from '../teamContext.js'
 
 // "2026-11-17" -> "Nov 17"
 function formatDay(isoDate) {
@@ -8,9 +9,10 @@ function formatDay(isoDate) {
 
 // Small form to log one use of AI on this task
 function AiEntryForm({ onSave, onCancel }) {
+  const { members, currentUserId } = useTeam()
   const [tool, setTool] = useState('')
   const [purpose, setPurpose] = useState('')
-  const [userId, setUserId] = useState(CURRENT_USER_ID)
+  const [userId, setUserId] = useState(currentUserId)
   const [verified, setVerified] = useState(false)
   const [check, setCheck] = useState('')
   const canSave = tool.trim() && purpose.trim()
@@ -54,7 +56,7 @@ function AiEntryForm({ onSave, onCancel }) {
       <label className="field">
         <span>Who used it</span>
         <select value={userId} onChange={(e) => setUserId(Number(e.target.value))}>
-          {MEMBERS.map((m) => (
+          {members.map((m) => (
             <option key={m.id} value={m.id}>
               {m.name}
             </option>
@@ -93,6 +95,7 @@ function AiEntryForm({ onSave, onCancel }) {
 
 // The AI log of one task, shown in the task panel
 export default function AiLogSection({ entries, readOnly = false, onAdd, onRemove }) {
+  const { members } = useTeam()
   const [isAdding, setIsAdding] = useState(false)
 
   return (
@@ -122,7 +125,6 @@ export default function AiLogSection({ entries, readOnly = false, onAdd, onRemov
 
       <ul className="ai-list">
         {entries.map((entry) => {
-          const member = MEMBERS.find((m) => m.id === entry.userId)
           return (
             <li key={entry.id} className="ai-entry">
               <div className="ai-entry-head">
@@ -144,7 +146,7 @@ export default function AiLogSection({ entries, readOnly = false, onAdd, onRemov
                 {entry.verified ? `Checked: ${entry.check || 'yes'}` : 'Not checked yet'}
               </p>
               <p className="ai-meta">
-                {member ? member.name : 'Unknown'} · {formatDay(entry.createdAt)}
+                {memberName(members, entry.userId)} · {formatDay(entry.createdAt)}
               </p>
             </li>
           )

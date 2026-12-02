@@ -1,10 +1,11 @@
 import Avatar from './Avatar.jsx'
-import { MEMBERS } from '../data/sampleData.js'
+import { useTeam } from '../teamContext.js'
 import { describeWork } from '../lib/linkedWork.js'
 
 // One task card. Click (or Enter) opens the task; drag moves it to another column.
 export default function TaskCard({ task, criteria, aiCount, workCount, readOnly, onOpen }) {
-  const assignee = MEMBERS.find((m) => m.id === task.assigneeId)
+  const { members } = useTeam()
+  const assignee = members.find((m) => m.id === task.assigneeId)
   const tags = criteria.filter((c) => (task.criteria ?? []).includes(c.id))
   const linked = describeWork(workCount)
 
