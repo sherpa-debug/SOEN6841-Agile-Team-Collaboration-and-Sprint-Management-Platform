@@ -153,7 +153,9 @@ Open http://localhost:5173 and follow [Try it](#try-it-in-one-minute-demo-mode).
   live link above. With no API behind it, it runs in demo mode.
 - **Netlify** (`.github/workflows/deploy.yml`, `netlify.toml`): deploys the front end and the API as a
   Netlify Function. It needs the `NETLIFY_AUTH_TOKEN` and `NETLIFY_SITE_ID` repository secrets, and the
-  server settings above in Netlify's environment.
+  server settings above in Netlify's environment. **Paused since Nov 22:** Netlify stopped production
+  deploys after our free credits ran out, so the live link is the GitHub Pages deploy above, running in
+  demo mode. The API is built and tested but not hosted.
 
 ## How we work
 
