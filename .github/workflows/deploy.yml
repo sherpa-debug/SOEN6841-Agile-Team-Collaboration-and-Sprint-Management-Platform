@@ -14,8 +14,11 @@ concurrency:
   group: deploy-main
   cancel-in-progress: true
 
+# Paused since Nov 22: Netlify stopped production deploys after our free credits ran out, and the
+# live site is the GitHub Pages deploy (pages.yml). Remove "if: false" to deploy to Netlify again.
 jobs:
   deploy:
+    if: false
     runs-on: ubuntu-latest
     env:
       NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
