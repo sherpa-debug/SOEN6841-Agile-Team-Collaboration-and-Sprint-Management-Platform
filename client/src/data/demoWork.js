@@ -1,8 +1,8 @@
-// Snapshot of the real commits and merged pull requests on main, taken 2026-12-02 with
+// Snapshot of the real commits and merged pull requests on main, taken 2026-12-03 with
 // scripts/github-snapshot.mjs (do not edit by hand: run the script again). Demo mode shows it
 // when the API is not running. authorId matches MEMBERS in sampleData.js.
 
-export const SNAPSHOT_DATE = '2026-12-02'
+export const SNAPSHOT_DATE = '2026-12-03'
 
 export const DEMO_COMMITS = [
   {"sha":"427882e08b","authorId":3,"message":"Update README.md","date":"2026-11-17T15:56"},
@@ -77,6 +77,13 @@ export const DEMO_COMMITS = [
   {"sha":"161c6977a2","authorId":4,"message":"Update AI_LOG.md with new entries and fixes","date":"2026-11-22T22:20"},
   {"sha":"f1017dad82","authorId":3,"message":"SP-5 AI log rows for the sync, deploy, hosting and demo-mode work","date":"2026-11-22T22:34","prNumber":36},
   {"sha":"22277b647a","authorId":1,"message":"SP-19 connect the screens to the API","date":"2026-12-02T05:15"},
+  {"sha":"452f8e9bee","authorId":1,"message":"SP-22 demo mode with real project data","date":"2026-12-02T05:44"},
+  {"sha":"b78621efc0","authorId":1,"message":"SP-24 New sprint button","date":"2026-12-02T05:55"},
+  {"sha":"ed054f9b40","authorId":1,"message":"SP-25 last GitHub sync on the dashboard","date":"2026-12-02T05:59"},
+  {"sha":"6cedbbabd3","authorId":1,"message":"SP-23 final README","date":"2026-12-02T06:03"},
+  {"sha":"783409a6ba","authorId":1,"message":"SP-12 All teams page for TAs and instructors","date":"2026-12-02T06:17"},
+  {"sha":"21ecd35404","authorId":1,"message":"SP-26 team setup and UI polish","date":"2026-12-02T06:28"},
+  {"sha":"cbb45aba30","authorId":3,"message":"SP-5 README: Netlify deploy is paused, live site is GitHub Pages in demo mode","date":"2026-12-03T17:28","prNumber":37},
 ]
 
 export const DEMO_PULL_REQUESTS = [
@@ -115,4 +122,5 @@ export const DEMO_PULL_REQUESTS = [
   {"number":34,"authorId":3,"title":"SP-3 Keep the GitHub sign-in button and open the demo team when no server is available","branch":"SP-3-github-button-demo","date":"2026-11-22T17:58"},
   {"number":35,"authorId":3,"title":"SP-3 Team codes in demo mode: students and read-only staff","branch":"SP-3-github-button-demo","date":"2026-11-22T18:04"},
   {"number":36,"authorId":3,"title":"SP-5 AI log rows for the sync, deploy, hosting and demo-mode work","branch":"SP-5-ai-log-sprint1-close","date":"2026-11-22T22:53"},
+  {"number":37,"authorId":3,"title":"SP-5 README: Netlify deploy is paused, live site is GitHub Pages in demo mode","branch":"SP-5-readme-netlify-paused","date":"2026-12-03T17:31"},
 ]
