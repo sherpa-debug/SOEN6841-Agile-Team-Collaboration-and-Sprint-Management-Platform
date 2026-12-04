@@ -46,6 +46,8 @@ export function createMemoryStore({ teams = [], tasks = {}, members = {} } = {})
         pulls.set(id, {
           teamId,
           number: row.number,
+          title: row.title ?? '',
+          branch: row.branch ?? '',
           state: row.state,
           mergedAt: row.mergedAt,
           taskId: row.taskId ?? old?.taskId ?? null,

@@ -37,13 +37,15 @@ describe('saving commits', () => {
 })
 
 describe('saving pull requests and links', () => {
-  it('upserts a pull request by team and number, keeping a saved task or author', async () => {
+  it('upserts a pull request by team and number, keeping a saved task or author and saving its title and branch', async () => {
     const { calls, query } = recorder()
-    await createPgStore(query).upsertPullRequests(1, [{ number: 7, taskId: 104, authorId: 12, state: 'merged', mergedAt: '2026-11-18T00:00:00Z' }])
+    await createPgStore(query).upsertPullRequests(1, [{ number: 7, taskId: 104, authorId: 12, title: 'SP-4 engine', branch: 'SP-4-engine', state: 'merged', mergedAt: '2026-11-18T00:00:00Z' }])
 
     assert.match(calls[0].sql, /ON CONFLICT \(team_id, number\) DO UPDATE/)
     assert.match(calls[0].sql, /task_id = COALESCE\(EXCLUDED\.task_id, pull_request\.task_id\)/)
-    assert.deepEqual(calls[0].params, [1, 7, 104, 12, 'merged', '2026-11-18T00:00:00Z'])
+    assert.match(calls[0].sql, /title = EXCLUDED\.title/)
+    assert.match(calls[0].sql, /branch = EXCLUDED\.branch/)
+    assert.deepEqual(calls[0].params, [1, 7, 104, 12, 'SP-4 engine', 'SP-4-engine', 'merged', '2026-11-18T00:00:00Z'])
   })
 
   it('sets the task of commits that had none, and only those', async () => {

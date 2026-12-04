@@ -1,0 +1,42 @@
+# SP-21: pull each team's commits and pull requests from GitHub into the database every 15 minutes
+# (NFR2: a pushed commit shows up, linked, within 15 minutes). It reads this repository with the
+# token GitHub gives every workflow run, so the only secret to add is DATABASE_URL (Settings >
+# Secrets and variables > Actions). Until that secret exists the job only prints a notice.
+name: Sync
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: github-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Check the database secret
+        if: env.DATABASE_URL == ''
+        run: echo "::notice::The DATABASE_URL secret is not set, so there is nothing to sync into yet."
+      - uses: actions/checkout@v4
+        if: env.DATABASE_URL != ''
+      - uses: actions/setup-node@v4
+        if: env.DATABASE_URL != ''
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: Install dependencies
+        if: env.DATABASE_URL != ''
+        run: npm ci --prefix server
+      - name: Sync
+        if: env.DATABASE_URL != ''
+        run: npm run sync --prefix server
