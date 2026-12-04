@@ -1,0 +1,11 @@
+# Dependencies
+node_modules
+
+# Local secrets: copy .env.example to .env and never commit it
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+.DS_Store
