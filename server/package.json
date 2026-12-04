@@ -6,6 +6,8 @@
   "scripts": {
     "start": "node --env-file-if-exists=.env src/server.js",
     "dev": "node --env-file-if-exists=.env --watch src/server.js",
+    "seed": "node --env-file-if-exists=.env scripts/seed.js",
+    "sync": "node --env-file-if-exists=.env scripts/sync.js",
     "test": "node --test"
   },
   "dependencies": {

@@ -30,6 +30,8 @@ describe('T4: the seeded repository links work to the right task', () => {
     assert.deepEqual(result.commits, { fetched: 4, inserted: 4, linked: 2, unlinked: 2 })
     assert.equal(store.pulls()[0].taskId, TASKS['SP-4'])
     assert.equal(store.pulls()[0].state, 'merged')
+    assert.equal(store.pulls()[0].title, 'Contribution engine') // SP-21: the title and branch are saved
+    assert.equal(store.pulls()[0].branch, 'tanzir/SP-4_engine')
   })
 
   it('lets a commit without a key take the task of its pull request', async () => {

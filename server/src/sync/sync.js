@@ -65,6 +65,8 @@ export async function syncTeam({ store, github, team, now = () => new Date() }) 
       const key = resolveKey([pull.branch, pull.title], known)
       return {
         number: pull.number,
+        title: pull.title ?? '',
+        branch: pull.branch ?? '',
         state: pull.state,
         mergedAt: pull.mergedAt,
         authorId: matchAuthor({ authorLogin: pull.authorLogin }),

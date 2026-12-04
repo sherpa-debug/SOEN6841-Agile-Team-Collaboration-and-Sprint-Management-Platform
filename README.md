@@ -112,6 +112,9 @@ Open http://localhost:5173 and follow [Try it](#try-it-in-one-minute-demo-mode).
    psql -d sprintproof -f server/db/schema.sql
    psql -d sprintproof -f server/db/sync_state.sql
    ```
+   Or skip those two commands: `cd server && npm run seed` creates any missing tables first, then loads our
+   own team (members, sprints, rubric, tasks, AI log, repository linked). It can be run again safely; see
+   `server/scripts/seed.js` for the options.
 2. Create a [GitHub OAuth App](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app)
    with the callback URL `http://localhost:5173/api/auth/callback`.
 3. In `server/`, copy `.env.example` to `.env` and fill it in:
@@ -149,6 +152,9 @@ Open http://localhost:5173 and follow [Try it](#try-it-in-one-minute-demo-mode).
 - **Tests:** the front end has 140 automated checks (Vitest) and the server 46 (Node's test runner), covering the D3 tests listed above.
 - **CI** (`.github/workflows/ci.yml`): every push and pull request runs lint, the front-end tests and
   build, and the server tests. A red check means do not merge.
+- **GitHub sync** (`.github/workflows/sync.yml`): every 15 minutes, `npm run sync` pulls each linked team's
+  commits and pull requests into the database (NFR2). The only secret it needs is `DATABASE_URL`; until it
+  is set, the job only prints a notice.
 - **GitHub Pages** (`.github/workflows/pages.yml`): every push to `main` publishes the front end to the
   live link above. With no API behind it, it runs in demo mode.
 - **Netlify** (`.github/workflows/deploy.yml`, `netlify.toml`): deploys the front end and the API as a

@@ -124,10 +124,17 @@ CREATE TABLE IF NOT EXISTS pull_request (
     number INTEGER NOT NULL CHECK (number > 0),
     task_id BIGINT REFERENCES task(id) ON DELETE SET NULL,
     author_id BIGINT REFERENCES app_user(id) ON DELETE SET NULL,
+    title TEXT NOT NULL DEFAULT '',
+    branch TEXT NOT NULL DEFAULT '',
     state TEXT NOT NULL CHECK (state IN ('open', 'closed', 'merged')),
     merged_at TIMESTAMPTZ,
     UNIQUE (team_id, number)
 );
+
+-- Added for SP-21 (the sync saves each pull request's title and branch). Running this file again
+-- on an existing database adds the columns.
+ALTER TABLE pull_request ADD COLUMN IF NOT EXISTS title TEXT NOT NULL DEFAULT '';
+ALTER TABLE pull_request ADD COLUMN IF NOT EXISTS branch TEXT NOT NULL DEFAULT '';
 
 CREATE INDEX IF NOT EXISTS idx_team_course_id ON team(course_id);
 CREATE INDEX IF NOT EXISTS idx_team_member_user_id ON team_member(user_id);

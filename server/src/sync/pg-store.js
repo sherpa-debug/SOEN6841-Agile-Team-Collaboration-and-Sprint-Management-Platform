@@ -69,13 +69,15 @@ export function createPgStore(query) {
     async upsertPullRequests(teamId, rows) {
       const unique = [...new Map(rows.map((row) => [row.number, row])).values()]
       for (const chunk of chunks(unique)) {
-        const params = chunk.flatMap((row) => [teamId, row.number, row.taskId, row.authorId, row.state, row.mergedAt])
+        const params = chunk.flatMap((row) => [teamId, row.number, row.taskId, row.authorId, row.title ?? '', row.branch ?? '', row.state, row.mergedAt])
         await query(
-          `INSERT INTO pull_request (team_id, number, task_id, author_id, state, merged_at)
-           VALUES ${valuesFor(chunk.length, 6)}
+          `INSERT INTO pull_request (team_id, number, task_id, author_id, title, branch, state, merged_at)
+           VALUES ${valuesFor(chunk.length, 8)}
            ON CONFLICT (team_id, number) DO UPDATE SET
              task_id = COALESCE(EXCLUDED.task_id, pull_request.task_id),
              author_id = COALESCE(EXCLUDED.author_id, pull_request.author_id),
+             title = EXCLUDED.title,
+             branch = EXCLUDED.branch,
              state = EXCLUDED.state,
              merged_at = EXCLUDED.merged_at`,
           params,
