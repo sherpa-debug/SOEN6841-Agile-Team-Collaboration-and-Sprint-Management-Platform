@@ -112,8 +112,9 @@ Open http://localhost:5173 and follow [Try it](#try-it-in-one-minute-demo-mode).
    psql -d sprintproof -f server/db/schema.sql
    psql -d sprintproof -f server/db/sync_state.sql
    ```
-   Then load our own team (members, sprints, rubric, tasks, AI log, repository linked) with
-   `cd server && npm run seed`. It can be run again safely; see `server/scripts/seed.js` for the options.
+   Or skip those two commands: `cd server && npm run seed` creates any missing tables first, then loads our
+   own team (members, sprints, rubric, tasks, AI log, repository linked). It can be run again safely; see
+   `server/scripts/seed.js` for the options.
 2. Create a [GitHub OAuth App](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app)
    with the callback URL `http://localhost:5173/api/auth/callback`.
 3. In `server/`, copy `.env.example` to `.env` and fill it in:

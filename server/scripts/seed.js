@@ -1,10 +1,12 @@
-// Loads our team into the database (SP-21): the four members, Sprint 1 and Sprint 2, the rubric, the
+// Sets up the tables if they are missing (db/schema.sql, db/sync_state.sql: both safe to run again, and
+// schema.sql also adds the pull request title and branch columns), then loads our team into the database (SP-21): the four members, Sprint 1 and Sprint 2, the rubric, the
 // tasks and the AI log, with the team's repository linked so the sync has something to read.
 //
 //   cd server && npm run seed            (needs DATABASE_URL, from .env or the environment)
 //
 // Optional: SEED_REPO=owner/name, and SEED_LOGINS="login1,login2,login3,login4" (Moncef, Ming,
 // Anusha, Tanzir) if a GitHub login in src/seed/seed.js is wrong. Safe to run again.
+import { readFileSync } from 'node:fs'
 import { closeDatabase, getDatabasePool } from '../src/database.js'
 import { buildSeed, DEFAULT_LOGINS, REPO, runSeed } from '../src/seed/seed.js'
 
@@ -21,6 +23,11 @@ const seed = buildSeed({
 const client = await getDatabasePool().connect()
 let failed = false
 try {
+  // Each file wraps itself in its own transaction, so run them before the seed's own one
+  for (const file of ['schema.sql', 'sync_state.sql']) {
+    await client.query(readFileSync(new URL(`../db/${file}`, import.meta.url), 'utf8'))
+  }
+  console.log('Tables are in place.')
   await client.query('BEGIN')
   const result = await runSeed(async (sql, params) => (await client.query(sql, params)).rows, seed)
   await client.query('COMMIT')
