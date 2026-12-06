@@ -75,11 +75,14 @@ describe('SP-21: loading the seed', () => {
 
   it('gives each task its sprint, its assignee and its rubric links', async () => {
     const { calls, query } = fakeDatabase()
-    await runSeed(query, buildSeed())
+    const result = await runSeed(query, buildSeed())
 
     const tasks = calls.filter((call) => /INSERT INTO task \(/.test(call.sql))
     assert.equal(tasks.length, DEMO_TASKS.length)
-    assert.ok(tasks.every((call) => call.params[1] !== undefined && call.params[2] !== undefined))
+    assert.ok(tasks.every((call) => call.params[0] === result.teamId
+      && call.params[2] !== undefined
+      && call.params[3] !== undefined))
+    assert.ok(tasks.every((call) => call.sql.includes('ON CONFLICT (team_id, key)')))
     const links = calls.filter((call) => /INSERT INTO task_criterion/.test(call.sql))
     assert.equal(links.length, DEMO_TASKS.reduce((sum, task) => sum + task.criteria.length, 0))
   })
