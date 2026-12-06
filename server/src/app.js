@@ -8,8 +8,15 @@ import { createTeamDataRouter } from './routes/team-data.js'
 const app = express()
 app.set('trust proxy', 1)
 
+function getClientOrigin() {
+  const configuredOrigin = process.env.CLIENT_ORIGIN
+  return configuredOrigin
+    ? new URL(configuredOrigin).origin
+    : 'http://localhost:5173'
+}
+
 app.use(cors({
-  origin: process.env.CLIENT_ORIGIN ?? 'http://localhost:5173',
+  origin: getClientOrigin(),
   credentials: true,
 }))
 app.use(express.json({ limit: '1mb' }))

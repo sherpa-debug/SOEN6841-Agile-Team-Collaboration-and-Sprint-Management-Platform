@@ -15,12 +15,34 @@ import {
 } from '../auth/session.js'
 import { getDatabasePool } from '../database.js'
 
-function isSecure(request) {
-  return request.secure || process.env.NODE_ENV === 'production'
+function isSecure(request, env) {
+  return request.secure || env.NODE_ENV === 'production'
 }
 
-function appOrigin(request, env) {
-  return (env.APP_ORIGIN || `${request.protocol}://${request.get('host')}`).replace(/\/+$/, '')
+function requestOrigin(request) {
+  return `${request.protocol}://${request.get('host')}`
+}
+
+function clientOrigin(request, env) {
+  return new URL(env.CLIENT_ORIGIN || requestOrigin(request)).origin
+}
+
+function clientUrl(path, request, env) {
+  return `${clientOrigin(request, env)}${safeReturnTo(path)}`
+}
+
+function apiOrigin(request, env) {
+  return new URL(env.API_ORIGIN || requestOrigin(request)).origin
+}
+
+function clientBasePath(env) {
+  const segments = (env.CLIENT_BASE_PATH || '/').split('/').filter(Boolean)
+  return segments.length ? `/${segments.join('/')}/` : '/'
+}
+
+function sessionCookie(session, request, secret, env) {
+  const sameSite = env.NODE_ENV === 'production' ? 'None' : 'Lax'
+  return createSessionCookie(session, secret, isSecure(request, env), Date.now(), sameSite)
 }
 
 function safeReturnTo(value) {
@@ -93,9 +115,7 @@ export function createAuthRouter({
   router.use((request, response, next) => {
     if (request.method !== 'POST') return next()
     const origin = request.get('origin')
-    const expectedOrigin = env.APP_ORIGIN
-      ? env.APP_ORIGIN.replace(/\/+$/, '')
-      : `${request.protocol}://${request.get('host')}`
+    const expectedOrigin = clientOrigin(request, env)
     if (origin !== expectedOrigin) return sendError(response, 403, 'Request origin is not allowed.')
     return next()
   })
@@ -107,11 +127,11 @@ export function createAuthRouter({
       return sendError(response, 503, 'GitHub sign-in is not configured on the server.')
     }
 
-    const origin = appOrigin(request, env)
+    const origin = apiOrigin(request, env)
     const { state, cookie } = createOAuthStateCookie(
       safeReturnTo(request.query.returnTo),
       sessionSecret,
-      isSecure(request),
+      isSecure(request, env),
     )
     const authorize = new URL('https://github.com/login/oauth/authorize')
     authorize.searchParams.set('client_id', clientId)
@@ -124,8 +144,9 @@ export function createAuthRouter({
 
   router.get('/auth/callback', async (request, response, next) => {
     const sessionSecret = env.SESSION_SECRET
-    const clearOAuthCookie = clearCookie(oauthCookieName(), isSecure(request))
-    const redirectError = () => response.redirect('/?authError=github')
+    const clearOAuthCookie = clearCookie(oauthCookieName(), isSecure(request, env))
+    const errorPath = `${clientBasePath(env)}?authError=github`
+    const redirectError = () => response.redirect(clientUrl(errorPath, request, env))
     if (!sessionSecret || sessionSecret.length < 32 || request.query.error) {
       response.setHeader('Set-Cookie', clearOAuthCookie)
       return redirectError()
@@ -146,7 +167,7 @@ export function createAuthRouter({
     }
 
     try {
-      const callbackUrl = `${appOrigin(request, env)}/api/auth/callback`
+      const callbackUrl = `${apiOrigin(request, env)}/api/auth/callback`
       const tokenResponse = await fetchImpl('https://github.com/login/oauth/access_token', {
         method: 'POST',
         headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
@@ -183,9 +204,9 @@ export function createAuthRouter({
       }
       response.setHeader('Set-Cookie', [
         clearOAuthCookie,
-        createSessionCookie(session, sessionSecret, isSecure(request)),
+        sessionCookie(session, request, sessionSecret, env),
       ])
-      return response.redirect(safeReturnTo(oauth.returnTo))
+      return response.redirect(clientUrl(oauth.returnTo, request, env))
     } catch (error) {
       console.error('GitHub OAuth callback failed:', error)
       response.setHeader('Set-Cookie', clearOAuthCookie)
@@ -200,7 +221,7 @@ export function createAuthRouter({
 
   router.post('/auth/logout', (request, response) => {
     return response.status(200)
-      .setHeader('Set-Cookie', clearCookie(sessionCookieName(), isSecure(request)))
+      .setHeader('Set-Cookie', clearCookie(sessionCookieName(), isSecure(request, env)))
       .json({ ok: true })
   })
 
@@ -260,7 +281,7 @@ export function createAuthRouter({
         ...session,
         team: { id: String(team.rows[0].id), name: team.rows[0].name },
       }
-      response.setHeader('Set-Cookie', createSessionCookie(nextSession, env.SESSION_SECRET, isSecure(request)))
+      response.setHeader('Set-Cookie', sessionCookie(nextSession, request, env.SESSION_SECRET, env))
       return response.status(201).json({ session: nextSession })
     } catch (error) {
       await client.query('ROLLBACK')
@@ -348,7 +369,7 @@ export function createAuthRouter({
         ...session,
         team: { id: String(invite.rows[0].team_id), name: invite.rows[0].team_name },
       }
-      response.setHeader('Set-Cookie', createSessionCookie(nextSession, env.SESSION_SECRET, isSecure(request)))
+      response.setHeader('Set-Cookie', sessionCookie(nextSession, request, env.SESSION_SECRET, env))
       return response.json({ session: nextSession })
     } catch (error) {
       await client.query('ROLLBACK')

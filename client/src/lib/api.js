@@ -1,7 +1,13 @@
+const apiOrigin = (import.meta.env.VITE_API_ORIGIN || '').replace(/\/+$/, '')
+
+export function apiUrl(path) {
+  return `${apiOrigin}${path}`
+}
+
 export async function apiRequest(path, { method = 'GET', body } = {}) {
-  const response = await fetch(path, {
+  const response = await fetch(apiUrl(path), {
     method,
-    credentials: 'same-origin',
+    credentials: 'include',
     headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   })
