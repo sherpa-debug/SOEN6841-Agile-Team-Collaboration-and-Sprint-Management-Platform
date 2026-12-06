@@ -215,6 +215,67 @@ test('OAuth uses the API callback and redirects back to the Pages base path', as
   }
 })
 
+test('students can join a team using its legacy team invite_code', async () => {
+  const queries = []
+  const client = {
+    async query(sql, params = []) {
+      queries.push({ sql, params })
+      if (sql === 'SELECT id FROM app_user WHERE github_id = $1 FOR UPDATE') {
+        return { rows: [{ id: '11' }], rowCount: 1 }
+      }
+      if (sql === 'SELECT 1 FROM team_member WHERE user_id = $1 LIMIT 1') {
+        return { rows: [], rowCount: 0 }
+      }
+      if (sql.includes('FROM team_invite i')) return { rows: [], rowCount: 0 }
+      if (sql.includes('upper(t.invite_code) = $1')) {
+        assert.deepEqual(params, ['356FFF0E43', '11'])
+        return { rows: [{ team_id: '7', team_name: 'Sprint team', user_id: '11' }], rowCount: 1 }
+      }
+      if (sql.startsWith('INSERT INTO team_member')) return { rows: [], rowCount: 1 }
+      return { rows: [], rowCount: 0 }
+    },
+    release() {},
+  }
+  const app = express()
+  app.use(express.json())
+  app.use('/api', createAuthRouter({
+    pool: { connect: async () => client },
+    env: { SESSION_SECRET: secret },
+  }))
+  const joinServer = app.listen(0)
+  await new Promise((resolve) => joinServer.once('listening', resolve))
+  const token = createAccessToken({
+    uid: '11',
+    githubId: '42',
+    login: 'octocat',
+    role: 'student',
+    team: null,
+  }, secret)
+
+  try {
+    const joinUrl = `http://127.0.0.1:${joinServer.address().port}/api/teams/join`
+    const response = await fetch(joinUrl, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+        Origin: new URL(joinUrl).origin,
+      },
+      body: JSON.stringify({ code: '356fff0e43' }),
+    })
+
+    assert.equal(response.status, 200)
+    const result = await response.json()
+    assert.deepEqual(result.session.team, { id: '7', name: 'Sprint team' })
+    assert.ok(result.accessToken)
+    assert.ok(queries.some(({ sql }) => sql.includes('upper(t.invite_code) = $1')))
+  } finally {
+    await new Promise((resolve, reject) => {
+      joinServer.close((error) => (error ? reject(error) : resolve()))
+    })
+  }
+})
+
 test('invalid OAuth state and unauthenticated team requests are rejected', async () => {
   const callback = await fetch(`${baseUrl}/api/auth/callback?code=not-used&state=wrong`, {
     redirect: 'manual',
