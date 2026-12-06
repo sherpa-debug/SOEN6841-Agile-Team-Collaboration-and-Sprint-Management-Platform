@@ -136,6 +136,9 @@ test('OAuth uses the API callback and redirects back to the Pages base path', as
         async query(sql) {
           if (sql.includes('WHERE github_id = $1')) return { rows: [], rowCount: 0 }
           if (sql.includes('WHERE lower(github_login)')) return { rows: [], rowCount: 0 }
+          if (sql.includes('FROM team_member tm')) {
+            return { rows: [{ id: '7', name: 'Existing team' }], rowCount: 1 }
+          }
           if (sql.includes('INSERT INTO app_user')) {
             return { rows: [{ id: '11', role: 'student' }], rowCount: 1 }
           }
@@ -188,16 +191,16 @@ test('OAuth uses the API callback and redirects back to the Pages base path', as
         const sessionResponse = await fetch(`${oauthBaseUrl}/api/auth/session`, {
           headers: { Authorization: `Bearer ${accessToken}` },
         })
-        assert.deepEqual(await sessionResponse.json(), {
-          session: {
-            githubId: '42',
-            login: 'octocat',
-            name: 'Octocat',
-            avatarUrl: null,
-            role: 'student',
-            team: null,
-          },
+        const sessionResult = await sessionResponse.json()
+        assert.deepEqual(sessionResult.session, {
+          githubId: '42',
+          login: 'octocat',
+          name: 'Octocat',
+          avatarUrl: null,
+          role: 'student',
+          team: { id: '7', name: 'Existing team' },
         })
+        assert.ok(sessionResult.accessToken)
       } finally {
         await new Promise((resolve, reject) => {
           oauthServer.close((error) => (error ? reject(error) : resolve()))
