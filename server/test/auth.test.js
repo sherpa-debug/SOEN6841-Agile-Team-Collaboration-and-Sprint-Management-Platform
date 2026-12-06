@@ -103,7 +103,7 @@ test('GitHub login redirects with a state token and an HttpOnly state cookie', a
   assert.match(response.headers.get('set-cookie'), /HttpOnly/)
 })
 
-test('OAuth uses the API callback and redirects back to the Pages base path', async () => {
+test('OAuth uses the API callback and redirects back to the Pages base path', async (t) => {
   const app = express()
   app.use('/api', createAuthRouter({
     pool: {},
@@ -131,7 +131,7 @@ test('OAuth uses the API callback and redirects back to the Pages base path', as
       redirect: 'manual',
     })
 
-    test('OAuth callback returns a bearer token in the frontend fragment, not a session cookie', async () => {
+    await t.test('OAuth callback returns a bearer token in the frontend fragment, not a session cookie', async () => {
       const pool = {
         async query(sql) {
           if (sql.includes('WHERE github_id = $1')) return { rows: [], rowCount: 0 }
