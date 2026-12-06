@@ -1,4 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
+import jwt from 'jsonwebtoken'
 
 const SESSION_COOKIE = 'sprintproof_session'
 const OAUTH_COOKIE = 'sprintproof_oauth'
@@ -44,6 +45,46 @@ export function readSessionCookie(value, secret, now = Date.now()) {
       avatarUrl: data.avatarUrl || null,
       team: data.team || null,
       role: data.role || 'student',
+    }
+  } catch {
+    return null
+  }
+}
+
+export function createAccessToken(session, secret) {
+  if (!session.uid || !session.githubId || !session.login || !secret) {
+    throw new Error('An access token requires a user id, GitHub identity, login, and signing secret.')
+  }
+  return jwt.sign({
+    uid: String(session.uid),
+    githubId: String(session.githubId),
+    login: session.login,
+    name: session.name || session.login,
+    avatarUrl: session.avatarUrl || null,
+    role: session.role || 'student',
+    team: session.team || null,
+  }, secret, { expiresIn: '12h' })
+}
+
+export function readAccessToken(request, secret) {
+  const authorization = request.headers.authorization || ''
+  const match = /^Bearer\s+(.+)$/i.exec(authorization)
+  if (!match || !secret) return null
+
+  try {
+    const claims = jwt.verify(match[1], secret)
+    if (!claims || typeof claims !== 'object'
+      || typeof claims.uid !== 'string'
+      || typeof claims.githubId !== 'string'
+      || typeof claims.login !== 'string') return null
+    return {
+      uid: claims.uid,
+      githubId: claims.githubId,
+      login: claims.login,
+      name: claims.name || claims.login,
+      avatarUrl: claims.avatarUrl || null,
+      role: claims.role || 'student',
+      team: claims.team || null,
     }
   } catch {
     return null

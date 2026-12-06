@@ -2,14 +2,15 @@ import { randomBytes } from 'node:crypto'
 import { Router } from 'express'
 import {
   clearCookie,
+  createAccessToken,
   createInviteCode,
   createOAuthStateCookie,
-  createSessionCookie,
   getCookie,
   hashInviteCode,
   normalizeInviteCode,
   oauthCookieName,
   readOAuthStateCookie,
+  readAccessToken,
   readSessionCookie,
   sessionCookieName,
 } from '../auth/session.js'
@@ -40,11 +41,6 @@ function clientBasePath(env) {
   return segments.length ? `/${segments.join('/')}/` : '/'
 }
 
-function sessionCookie(session, request, secret, env) {
-  const sameSite = env.NODE_ENV === 'production' ? 'None' : 'Lax'
-  return createSessionCookie(session, secret, isSecure(request, env), Date.now(), sameSite)
-}
-
 function safeReturnTo(value) {
   return typeof value === 'string'
     && value.startsWith('/')
@@ -56,6 +52,8 @@ function safeReturnTo(value) {
 }
 
 function getSession(request, secret) {
+  const accessTokenSession = readAccessToken(request, secret)
+  if (accessTokenSession) return accessTokenSession
   const token = getCookie(request, sessionCookieName())
   return token ? readSessionCookie(token, secret) : null
 }
@@ -195,6 +193,7 @@ export function createAuthRouter({
 
       const user = await saveGitHubUser(database(), profile)
       const session = {
+        uid: String(user.id),
         githubId: String(profile.id),
         login: profile.login,
         name: profile.name || profile.login,
@@ -204,9 +203,11 @@ export function createAuthRouter({
       }
       response.setHeader('Set-Cookie', [
         clearOAuthCookie,
-        sessionCookie(session, request, sessionSecret, env),
       ])
-      return response.redirect(clientUrl(oauth.returnTo, request, env))
+      const accessToken = createAccessToken(session, sessionSecret)
+      const redirectUrl = new URL(clientUrl(oauth.returnTo, request, env))
+      redirectUrl.hash = `token=${encodeURIComponent(accessToken)}`
+      return response.redirect(redirectUrl.toString())
     } catch (error) {
       console.error('GitHub OAuth callback failed:', error)
       response.setHeader('Set-Cookie', clearOAuthCookie)
@@ -216,7 +217,9 @@ export function createAuthRouter({
 
   router.get('/auth/session', (request, response) => {
     const session = env.SESSION_SECRET ? getSession(request, env.SESSION_SECRET) : null
-    return response.json({ session })
+    const { uid: _uid, ...publicSession } = session || {}
+    response.set('Cache-Control', 'no-store')
+    return response.json({ session: session ? publicSession : null })
   })
 
   router.post('/auth/logout', (request, response) => {
@@ -281,8 +284,11 @@ export function createAuthRouter({
         ...session,
         team: { id: String(team.rows[0].id), name: team.rows[0].name },
       }
-      response.setHeader('Set-Cookie', sessionCookie(nextSession, request, env.SESSION_SECRET, env))
-      return response.status(201).json({ session: nextSession })
+      const { uid: _uid, ...publicSession } = nextSession
+      return response.status(201).json({
+        session: publicSession,
+        accessToken: createAccessToken(nextSession, env.SESSION_SECRET),
+      })
     } catch (error) {
       await client.query('ROLLBACK')
       return next(error)
@@ -369,8 +375,11 @@ export function createAuthRouter({
         ...session,
         team: { id: String(invite.rows[0].team_id), name: invite.rows[0].team_name },
       }
-      response.setHeader('Set-Cookie', sessionCookie(nextSession, request, env.SESSION_SECRET, env))
-      return response.json({ session: nextSession })
+      const { uid: _uid, ...publicSession } = nextSession
+      return response.json({
+        session: publicSession,
+        accessToken: createAccessToken(nextSession, env.SESSION_SECRET),
+      })
     } catch (error) {
       await client.query('ROLLBACK')
       return next(error)

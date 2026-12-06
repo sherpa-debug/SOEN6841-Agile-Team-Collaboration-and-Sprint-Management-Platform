@@ -2,13 +2,14 @@
 import assert from 'node:assert/strict'
 import { after, before, describe, test } from 'node:test'
 import express from 'express'
-import { createSessionCookie } from '../src/auth/session.js'
+import { createAccessToken, createSessionCookie } from '../src/auth/session.js'
 import {
   authorize,
   canRead,
   canWrite,
   checkTeamAccess,
   hasSecrets,
+  readSession,
   stripSecrets,
 } from '../src/auth/access.js'
 import { createTeamsRouter } from '../src/routes/teams.js'
@@ -22,6 +23,15 @@ const loner = { githubId: '103', login: 'new-dev', role: 'student', team: null }
 const ta = { githubId: '201', login: 'the-ta', role: 'ta', team: { id: '*', name: 'All teams' } }
 const instructor = { githubId: '202', login: 'the-prof', role: 'instructor', team: { id: '*', name: 'All teams' } }
 const stranger = { githubId: '301', login: 'mallory', role: 'admin', team: null }
+
+test('bearer sessions pass through the same server-side role checks as cookie sessions', () => {
+  const token = createAccessToken({ uid: '11', ...student }, secret)
+  const session = readSession({ headers: { authorization: `Bearer ${token}` } }, secret)
+
+  assert.equal(session.githubId, student.githubId)
+  assert.equal(authorize(session, { action: 'update', teamId: '1' }).ok, true)
+  assert.equal(authorize(session, { action: 'update', teamId: '2' }).ok, false)
+})
 
 const TEAMS = [
   { id: '1', course_id: '1', name: 'SprintProof Team', repo: 'sherpa-debug/sprintproof', invite_code: 'SECRET-1' },
