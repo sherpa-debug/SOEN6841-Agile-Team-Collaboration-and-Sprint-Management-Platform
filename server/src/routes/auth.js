@@ -215,11 +215,35 @@ export function createAuthRouter({
     }
   })
 
-  router.get('/auth/session', (request, response) => {
-    const session = env.SESSION_SECRET ? getSession(request, env.SESSION_SECRET) : null
-    const { uid: _uid, ...publicSession } = session || {}
-    response.set('Cache-Control', 'no-store')
-    return response.json({ session: session ? publicSession : null })
+  router.get('/auth/session', async (request, response, next) => {
+    let session = env.SESSION_SECRET ? getSession(request, env.SESSION_SECRET) : null
+    try {
+      if (session?.uid && session.role === 'student') {
+        const membership = await database().query(
+          `SELECT t.id, t.name
+           FROM team_member tm
+           JOIN team t ON t.id = tm.team_id
+           WHERE tm.user_id = $1
+           ORDER BY tm.team_id
+           LIMIT 1`,
+          [session.uid],
+        )
+        session = {
+          ...session,
+          team: membership.rows[0]
+            ? { id: String(membership.rows[0].id), name: membership.rows[0].name }
+            : null,
+        }
+      }
+      const { uid: _uid, ...publicSession } = session || {}
+      response.set('Cache-Control', 'no-store')
+      return response.json({
+        session: session ? publicSession : null,
+        ...(session?.uid ? { accessToken: createAccessToken(session, env.SESSION_SECRET) } : {}),
+      })
+    } catch (error) {
+      return next(error)
+    }
   })
 
   router.post('/auth/logout', (request, response) => {
