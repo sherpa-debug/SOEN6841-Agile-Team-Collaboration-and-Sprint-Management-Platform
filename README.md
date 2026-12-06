@@ -41,7 +41,7 @@ and pull requests, and the AI uses from [`AI_LOG.md`](AI_LOG.md). Changes to Spr
 | FR4 | Link commits and PRs to tasks by the key in the branch, message or title; list the rest as unlinked work | Must | GitHub sync (`server/src/sync/`), Linked work, Unlinked work | T4, T13 |
 | FR5 | Show each member's measures per sprint side by side, never as one score | Must | Dashboard | T5 |
 | FR6 | Log AI use on a task: tool, purpose, and how it was checked | Must | AI log in the task panel | T6 |
-| FR7 | Read-only view of every team for instructors and TAs | Should | All teams page, then any team's board and dashboard, read-only (`client/src/lib/access.js`) | T7 |
+| FR7 | Read-only view of every team for instructors and TAs | Should | All teams page, then any team's board and dashboard, read-only (`client/src/lib/access.js`; on the server `GET /api/teams` and `server/src/auth/access.js`) | T7 |
 | FR8 | Each member rates each teammate once per sprint, with a comment | Should | Check-in | T8 |
 | FR9 | Flag a member's late-work share (last 20% of the sprint) | Could | Dashboard, "late burst" | T9 |
 

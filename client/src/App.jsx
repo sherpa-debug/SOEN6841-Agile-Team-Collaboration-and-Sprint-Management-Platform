@@ -148,10 +148,13 @@ export default function App() {
 
   const demoMode = Boolean(session?.demo)
 
-  // The browser's back and forward buttons move between All teams and a team
+  // The browser's back and forward buttons move between All teams and a team.
+  // Only staff open a team from the address: a student who follows a link with ?team=<other team>
+  // stays on their own team (T12; found in the SP-15 acceptance run).
+  const staffSession = session?.team?.id === ALL_TEAMS
   useEffect(() => {
     const handleBack = () => {
-      const id = teamFromAddress()
+      const id = staffSession ? teamFromAddress() : null
       setViewedTeamId(id)
       setView(viewFromHash())
       setOpenKey(null)
@@ -159,7 +162,7 @@ export default function App() {
     }
     window.addEventListener('popstate', handleBack)
     return () => window.removeEventListener('popstate', handleBack)
-  }, [demoMode, showDemoTeam])
+  }, [demoMode, showDemoTeam, staffSession])
 
   // Follow the Board / Dashboard / Check-in links (and the browser's back button)
   useEffect(() => {
@@ -426,6 +429,16 @@ export default function App() {
   function handleSessionChange(nextSession) {
     setSession(nextSession)
     setAuthError('')
+    // A team opened by a TA (?team=<id>) belongs to that TA's visit: drop it when they sign out or
+    // when a student signs in, so the student never starts on another team (T12)
+    if (nextSession?.team?.id !== ALL_TEAMS) {
+      setViewedTeamId(null)
+      if (teamFromAddress() != null) {
+        const url = new URL(window.location.href)
+        url.searchParams.delete('team')
+        window.history.replaceState(null, '', url)
+      }
+    }
     // Joining a demo team (ALPHA24 or SPRINT1) shows that team's data
     const joined = nextSession?.demo ? nextSession.team?.id : null
     if (joined && joined !== ALL_TEAMS && joined !== demoTeamId) showDemoTeam(joined)

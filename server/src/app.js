@@ -2,6 +2,8 @@ import cors from 'cors'
 import express from 'express'
 import healthRouter from './routes/health.js'
 import { createAuthRouter } from './routes/auth.js'
+import { createTeamsRouter } from './routes/teams.js'
+import { createTeamDataRouter } from './routes/team-data.js'
 
 const app = express()
 app.set('trust proxy', 1)
@@ -41,6 +43,9 @@ app.get('/api', (_request, response) => {
 app.use('/api/health', healthRouter)
 const authRouter = createAuthRouter()
 app.use('/api', authRouter)
+// GET /api/teams for staff (SP-12), then the team data routes the screens call (SP-20, docs/data-api.md)
+app.use('/api', createTeamsRouter())
+app.use('/api', createTeamDataRouter())
 
 app.use((_request, response) => {
   response.status(404).json({ error: 'Not found' })
