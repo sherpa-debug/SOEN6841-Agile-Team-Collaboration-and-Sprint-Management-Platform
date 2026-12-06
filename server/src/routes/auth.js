@@ -42,6 +42,16 @@ function sendError(response, status, message) {
   return response.status(status).json({ error: message })
 }
 
+function isRepo(value) {
+  if (typeof value !== 'string') return false
+  const [owner, name, ...extra] = value.split('/')
+  return extra.length === 0
+    && /^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/.test(owner || '')
+    && /^[A-Za-z0-9._-]{1,100}$/.test(name || '')
+    && name !== '.'
+    && name !== '..'
+}
+
 async function saveGitHubUser(pool, profile) {
   const found = await pool.query(
     `SELECT id FROM app_user WHERE github_id = $1 LIMIT 1`,
@@ -203,6 +213,14 @@ export function createAuthRouter({
     if (name.length < 2 || name.length > 60) {
       return sendError(response, 400, 'Team name must be between 2 and 60 characters.')
     }
+    const repoInput = request.body?.repo
+    const repo = typeof repoInput === 'string' && repoInput.trim() ? repoInput.trim() : null
+    if (repoInput != null && typeof repoInput !== 'string') {
+      return sendError(response, 400, 'Repository must be written as owner/name.')
+    }
+    if (repo !== null && !isRepo(repo)) {
+      return sendError(response, 400, 'Repository must be written as owner/name.')
+    }
 
     const client = await database().connect().catch(next)
     if (!client) return undefined
@@ -229,8 +247,8 @@ export function createAuthRouter({
         )
       }
       const team = await client.query(
-        'INSERT INTO team (course_id, name, invite_code) VALUES ($1, $2, $3) RETURNING id, name',
-        [course.rows[0].id, name, randomBytes(24).toString('hex')],
+        'INSERT INTO team (course_id, name, repo, invite_code) VALUES ($1, $2, $3, $4) RETURNING id, name, repo',
+        [course.rows[0].id, name, repo || null, randomBytes(24).toString('hex')],
       )
       await client.query(
         'INSERT INTO team_member (team_id, user_id) VALUES ($1, $2)',
