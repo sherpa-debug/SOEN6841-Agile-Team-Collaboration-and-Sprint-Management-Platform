@@ -140,7 +140,7 @@ export function createAuthRouter({
     return response.redirect(authorize.toString())
   })
 
-  router.get('/auth/callback', async (request, response, next) => {
+  router.get('/auth/callback', async (request, response) => {
     const sessionSecret = env.SESSION_SECRET
     const clearOAuthCookie = clearCookie(oauthCookieName(), isSecure(request, env))
     const errorPath = `${clientBasePath(env)}?authError=github`
@@ -330,7 +330,7 @@ export function createAuthRouter({
     if (session.role !== 'student') return sendError(response, 403, 'Staff accounts cannot join student teams.')
     if (session.team) return sendError(response, 409, 'You already belong to a team.')
     const code = normalizeInviteCode(request.body?.code)
-    if (code.length < 20 || code.length > 64) return sendError(response, 400, 'Enter a valid team invitation.')
+    if (code.length < 10 || code.length > 64) return sendError(response, 400, 'Enter a valid team invitation.')
 
     const client = await database().connect().catch(next)
     if (!client) return undefined
@@ -353,7 +353,7 @@ export function createAuthRouter({
         return sendError(response, 409, 'You already belong to a team.')
       }
 
-      const invite = await client.query(
+      let invite = await client.query(
         `SELECT i.team_id, t.name AS team_name, u.id AS user_id
          FROM team_invite i
          JOIN team t ON t.id = i.team_id
@@ -362,6 +362,15 @@ export function createAuthRouter({
          FOR UPDATE OF i`,
         [hashInviteCode(code), user.rows[0].id],
       )
+      if (!invite.rowCount) {
+        invite = await client.query(
+          `SELECT t.id AS team_id, t.name AS team_name, u.id AS user_id
+           FROM team t
+           JOIN app_user u ON u.id = $2
+           WHERE upper(t.invite_code) = $1`,
+          [code, user.rows[0].id],
+        )
+      }
       if (!invite.rowCount) {
         await client.query('ROLLBACK')
         return sendError(response, 404, 'This invitation is invalid or has expired.')
