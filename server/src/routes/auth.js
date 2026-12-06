@@ -23,6 +23,13 @@ function appOrigin(request, env) {
   return (env.APP_ORIGIN || `${request.protocol}://${request.get('host')}`).replace(/\/+$/, '')
 }
 
+function clientUrl(path, env) {
+  const safePath = safeReturnTo(path)
+  return env.CLIENT_ORIGIN
+    ? new URL(safePath, `${env.CLIENT_ORIGIN.replace(/\/+$/, '')}/`).toString()
+    : safePath
+}
+
 function safeReturnTo(value) {
   return typeof value === 'string'
     && value.startsWith('/')
@@ -83,8 +90,9 @@ export function createAuthRouter({
   router.use((request, response, next) => {
     if (request.method !== 'POST') return next()
     const origin = request.get('origin')
-    const expectedOrigin = env.APP_ORIGIN
-      ? env.APP_ORIGIN.replace(/\/+$/, '')
+    const configuredOrigin = env.CLIENT_ORIGIN || env.APP_ORIGIN
+    const expectedOrigin = configuredOrigin
+      ? configuredOrigin.replace(/\/+$/, '')
       : `${request.protocol}://${request.get('host')}`
     if (origin !== expectedOrigin) return sendError(response, 403, 'Request origin is not allowed.')
     return next()
@@ -115,7 +123,7 @@ export function createAuthRouter({
   router.get('/auth/callback', async (request, response, next) => {
     const sessionSecret = env.SESSION_SECRET
     const clearOAuthCookie = clearCookie(oauthCookieName(), isSecure(request))
-    const redirectError = () => response.redirect('/?authError=github')
+    const redirectError = () => response.redirect(clientUrl('/?authError=github', env))
     if (!sessionSecret || sessionSecret.length < 32 || request.query.error) {
       response.setHeader('Set-Cookie', clearOAuthCookie)
       return redirectError()
@@ -175,7 +183,7 @@ export function createAuthRouter({
         clearOAuthCookie,
         createSessionCookie(session, sessionSecret, isSecure(request)),
       ])
-      return response.redirect(safeReturnTo(oauth.returnTo))
+      return response.redirect(clientUrl(oauth.returnTo, env))
     } catch (error) {
       console.error('GitHub OAuth callback failed:', error)
       response.setHeader('Set-Cookie', clearOAuthCookie)

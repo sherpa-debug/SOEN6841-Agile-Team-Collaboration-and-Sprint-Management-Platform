@@ -23,7 +23,6 @@ import { createSprint, saveSprints } from './lib/sprints.js'
 import { setupSteps } from './lib/setup.js'
 import { apiRequest } from './lib/api.js'
 import { ALL_TEAMS, authorize } from './lib/access.js'
-import { DEMO_SESSION } from './lib/auth.js'
 import {
   cleanCriteria,
   removeMissingCriteria,
@@ -78,7 +77,6 @@ function formatDay(isoDate) {
 export default function App() {
   const [session, setSession] = useState(null)
   const [sessionLoaded, setSessionLoaded] = useState(false)
-  const [apiAvailable, setApiAvailable] = useState(true)
   const [authError, setAuthError] = useState(() => (
     new URLSearchParams(window.location.search).has('authError')
       ? 'GitHub sign-in was cancelled or could not be completed.'
@@ -120,8 +118,7 @@ export default function App() {
       })
       .catch((error) => {
         if (!active) return
-        if (error.code === 'NO_API') setApiAvailable(false)
-        else setAuthError(error.message)
+        setAuthError(error.message)
       })
       .finally(() => {
         if (active) setSessionLoaded(true)
@@ -489,7 +486,6 @@ export default function App() {
         session={session}
         onSessionChange={handleSessionChange}
         initialError={authError}
-        onDemo={apiAvailable ? undefined : () => handleSessionChange(DEMO_SESSION)}
       />
   }
 
