@@ -1,13 +1,7 @@
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '')
-
-export function apiUrl(path) {
-  return `${API_BASE_URL}${path}`
-}
-
 export async function apiRequest(path, { method = 'GET', body } = {}) {
-  const response = await fetch(apiUrl(path), {
+  const response = await fetch(path, {
     method,
-    credentials: 'include',
+    credentials: 'same-origin',
     headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   })

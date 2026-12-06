@@ -26,8 +26,7 @@ export function createSessionCookie(session, secret, secure = true, now = Date.n
     exp: Math.floor(now / 1000) + SESSION_MAX_AGE,
   })).toString('base64url')
   const value = `${payload}.${signature(payload, secret)}`
-  const sameSite = secure ? 'None' : 'Lax'
-  return `${SESSION_COOKIE}=${value}; Path=/; HttpOnly; SameSite=${sameSite}; Max-Age=${SESSION_MAX_AGE}${secure ? '; Secure' : ''}`
+  return `${SESSION_COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_MAX_AGE}${secure ? '; Secure' : ''}`
 }
 
 export function readSessionCookie(value, secret, now = Date.now()) {

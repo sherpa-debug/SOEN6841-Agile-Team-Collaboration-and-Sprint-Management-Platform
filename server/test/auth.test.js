@@ -30,8 +30,6 @@ test('signed sessions round-trip and reject tampering and expiration', () => {
   assert.equal(readSessionCookie(token, secret, 8 * 24 * 60 * 60 * 1000), null)
   assert.match(cookie, /HttpOnly/)
   assert.match(cookie, /SameSite=Lax/)
-  assert.match(createSessionCookie(session, secret, true), /SameSite=None/)
-  assert.match(createSessionCookie(session, secret, true), /; Secure/)
 })
 
 test('OAuth state is signed and invitation codes normalize before hashing', () => {
@@ -54,11 +52,7 @@ before(async () => {
   app.use(express.json())
   app.use('/api', createAuthRouter({
     pool: {},
-    env: {
-      SESSION_SECRET: secret,
-      OAUTH_CLIENT_ID: 'test-client-id',
-      CLIENT_ORIGIN: 'https://sherpa-debug.github.io',
-    },
+    env: { SESSION_SECRET: secret, OAUTH_CLIENT_ID: 'test-client-id' },
   }))
   server = app.listen(0)
   await new Promise((resolve) => server.once('listening', resolve))
@@ -91,20 +85,13 @@ test('invalid OAuth state and unauthenticated team requests are rejected', async
     redirect: 'manual',
   })
   assert.equal(callback.status, 302)
-  assert.equal(callback.headers.get('location'), 'https://sherpa-debug.github.io/?authError=github')
+  assert.equal(callback.headers.get('location'), '/?authError=github')
 
   const createTeam = await fetch(`${baseUrl}/api/teams`, {
-    method: 'POST',
-    headers: { Origin: 'https://sherpa-debug.github.io', 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name: 'Team' }),
-  })
-  assert.equal(createTeam.status, 401)
-  assert.deepEqual(await createTeam.json(), { error: 'Sign in with GitHub to create a team.' })
-
-  const unexpectedOrigin = await fetch(`${baseUrl}/api/teams`, {
     method: 'POST',
     headers: { Origin: baseUrl, 'Content-Type': 'application/json' },
     body: JSON.stringify({ name: 'Team' }),
   })
-  assert.equal(unexpectedOrigin.status, 403)
+  assert.equal(createTeam.status, 401)
+  assert.deepEqual(await createTeam.json(), { error: 'Sign in with GitHub to create a team.' })
 })

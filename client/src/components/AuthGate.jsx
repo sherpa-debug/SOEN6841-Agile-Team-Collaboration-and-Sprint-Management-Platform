@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { joinDemoTeam, normalizeInviteCode } from '../lib/auth.js'
 import { parseRepo, REPO_HELP } from '../lib/repo.js'
-import { apiRequest, apiUrl } from '../lib/api.js'
+import { apiRequest } from '../lib/api.js'
 
-export default function AuthGate({ session, onSessionChange, initialError = '' }) {
+export default function AuthGate({ session, onSessionChange, initialError = '', onDemo }) {
   const params = new URLSearchParams(window.location.search)
   const [inviteCode, setInviteCode] = useState(() => params.get('invite') || '')
   const [teamName, setTeamName] = useState('')
@@ -16,7 +16,7 @@ export default function AuthGate({ session, onSessionChange, initialError = '' }
   function handleGitHubSignIn() {
     setError('')
     const returnTo = `${window.location.pathname}${window.location.search}`
-    window.location.assign(apiUrl(`/api/auth/github?returnTo=${encodeURIComponent(returnTo)}`))
+    window.location.assign(`/api/auth/github?returnTo=${encodeURIComponent(returnTo)}`)
   }
 
   async function handleJoin(event) {
@@ -86,7 +86,7 @@ export default function AuthGate({ session, onSessionChange, initialError = '' }
           <h1 id="auth-title">Welcome to SprintProof</h1>
           <p>Sign in with GitHub to track and manage your team's sprint work.</p>
           {error && <p className="auth-error" role="alert">{error}</p>}
-          <button type="button" className="github-button" onClick={handleGitHubSignIn}>
+          <button type="button" className="github-button" onClick={onDemo || handleGitHubSignIn}>
             <span className="github-mark" aria-hidden="true">GH</span>
             Sign in with GitHub
           </button>
