@@ -98,12 +98,14 @@ export async function runSeed(query, seed, { inviteCode = randomBytes(5).toStrin
   const taskIds = new Map()
   for (const task of seed.tasks) {
     const [row] = await query(
-      `INSERT INTO task (key, sprint_id, assignee_id, title, type, points, status) VALUES ($1, $2, $3, $4, $5, $6, $7)
-       ON CONFLICT (sprint_id, key) DO UPDATE SET
-         assignee_id = EXCLUDED.assignee_id, title = EXCLUDED.title, type = EXCLUDED.type,
+      `INSERT INTO task (team_id, key, sprint_id, assignee_id, title, type, points, status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       ON CONFLICT (team_id, key) DO UPDATE SET
+         sprint_id = EXCLUDED.sprint_id, assignee_id = EXCLUDED.assignee_id,
+         title = EXCLUDED.title, type = EXCLUDED.type,
          points = EXCLUDED.points, status = EXCLUDED.status
        RETURNING id`,
-      [task.key, sprintIds.get(task.sprintId), userIds.get(task.assigneeId), task.title, task.type, task.points, task.status],
+      [teamId, task.key, sprintIds.get(task.sprintId), userIds.get(task.assigneeId), task.title, task.type, task.points, task.status],
     )
     taskIds.set(task.key, row.id)
     for (const criterionId of task.criteria) {
