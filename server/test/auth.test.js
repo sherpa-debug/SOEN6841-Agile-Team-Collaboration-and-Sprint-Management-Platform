@@ -30,6 +30,7 @@ test('signed sessions round-trip and reject tampering and expiration', () => {
   assert.equal(readSessionCookie(token, secret, 8 * 24 * 60 * 60 * 1000), null)
   assert.match(cookie, /HttpOnly/)
   assert.match(cookie, /SameSite=Lax/)
+  assert.match(createSessionCookie(session, secret, true, 1_000, 'None'), /SameSite=None/)
 })
 
 test('OAuth state is signed and invitation codes normalize before hashing', () => {
@@ -80,12 +81,50 @@ test('GitHub login redirects with a state token and an HttpOnly state cookie', a
   assert.match(response.headers.get('set-cookie'), /HttpOnly/)
 })
 
+test('OAuth uses the API callback and redirects back to the Pages base path', async () => {
+  const app = express()
+  app.use('/api', createAuthRouter({
+    pool: {},
+    env: {
+      SESSION_SECRET: secret,
+      OAUTH_CLIENT_ID: 'test-client-id',
+      API_ORIGIN: 'https://sprintproof-api.onrender.com',
+      CLIENT_ORIGIN: 'https://sherpa-debug.github.io',
+      CLIENT_BASE_PATH: '/SOEN6841-Agile-Team-Collaboration-and-Sprint-Management-Platform/',
+    },
+  }))
+  const configuredServer = app.listen(0)
+  await new Promise((resolve) => configuredServer.once('listening', resolve))
+  const configuredBaseUrl = `http://127.0.0.1:${configuredServer.address().port}`
+
+  try {
+    const login = await fetch(`${configuredBaseUrl}/api/auth/github`, { redirect: 'manual' })
+    const authorizeUrl = new URL(login.headers.get('location'))
+    assert.equal(
+      authorizeUrl.searchParams.get('redirect_uri'),
+      'https://sprintproof-api.onrender.com/api/auth/callback',
+    )
+
+    const failedCallback = await fetch(`${configuredBaseUrl}/api/auth/callback?error=access_denied`, {
+      redirect: 'manual',
+    })
+    assert.equal(
+      failedCallback.headers.get('location'),
+      'https://sherpa-debug.github.io/SOEN6841-Agile-Team-Collaboration-and-Sprint-Management-Platform/?authError=github',
+    )
+  } finally {
+    await new Promise((resolve, reject) => {
+      configuredServer.close((error) => (error ? reject(error) : resolve()))
+    })
+  }
+})
+
 test('invalid OAuth state and unauthenticated team requests are rejected', async () => {
   const callback = await fetch(`${baseUrl}/api/auth/callback?code=not-used&state=wrong`, {
     redirect: 'manual',
   })
   assert.equal(callback.status, 302)
-  assert.equal(callback.headers.get('location'), '/?authError=github')
+  assert.equal(callback.headers.get('location'), `${baseUrl}/?authError=github`)
 
   const createTeam = await fetch(`${baseUrl}/api/teams`, {
     method: 'POST',

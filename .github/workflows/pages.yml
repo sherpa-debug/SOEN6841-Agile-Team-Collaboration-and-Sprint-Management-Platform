@@ -34,6 +34,7 @@ jobs:
         working-directory: client
         env:
           VITE_BASE: /${{ github.event.repository.name }}/
+          VITE_API_ORIGIN: ${{ vars.VITE_API_ORIGIN }}
         run: |
           npm ci
           npm run build

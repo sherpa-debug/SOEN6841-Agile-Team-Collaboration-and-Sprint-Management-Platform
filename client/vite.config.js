@@ -9,7 +9,7 @@ export default defineConfig({
   plugins: [react()],
   server: {
     proxy: {
-      '/api': 'https://sherpa-debug.github.io/SOEN6841-Agile-Team-Collaboration-and-Sprint-Management-Platform/',
+      '/api': process.env.API_PROXY_TARGET || 'http://localhost:3000',
     },
   },
 })

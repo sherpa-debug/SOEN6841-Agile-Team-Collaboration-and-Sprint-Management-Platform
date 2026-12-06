@@ -15,7 +15,7 @@ function equal(left, right) {
   return leftBuffer.length === rightBuffer.length && timingSafeEqual(leftBuffer, rightBuffer)
 }
 
-export function createSessionCookie(session, secret, secure = true, now = Date.now()) {
+export function createSessionCookie(session, secret, secure = true, now = Date.now(), sameSite = 'Lax') {
   const payload = Buffer.from(JSON.stringify({
     githubId: session.githubId,
     login: session.login,
@@ -26,7 +26,7 @@ export function createSessionCookie(session, secret, secure = true, now = Date.n
     exp: Math.floor(now / 1000) + SESSION_MAX_AGE,
   })).toString('base64url')
   const value = `${payload}.${signature(payload, secret)}`
-  return `${SESSION_COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_MAX_AGE}${secure ? '; Secure' : ''}`
+  return `${SESSION_COOKIE}=${value}; Path=/; HttpOnly; SameSite=${sameSite}; Max-Age=${SESSION_MAX_AGE}${secure ? '; Secure' : ''}`
 }
 
 export function readSessionCookie(value, secret, now = Date.now()) {

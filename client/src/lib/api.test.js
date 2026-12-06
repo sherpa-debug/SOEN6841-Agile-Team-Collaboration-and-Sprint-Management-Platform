@@ -22,6 +22,17 @@ describe('apiRequest when no API is running', () => {
     vi.stubGlobal('fetch', async () => reply('{"error":"Invalid or expired invite code."}', false))
     await expect(apiRequest('/api/teams/join', { method: 'POST', body: {} })).rejects.toThrow('Invalid or expired invite code.')
   })
+
+  it('includes cookies for the cross-origin Render API', async () => {
+    const fetchMock = vi.fn(async () => reply('{"session":null}'))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await apiRequest('/api/auth/session')
+
+    expect(fetchMock).toHaveBeenCalledWith('/api/auth/session', expect.objectContaining({
+      credentials: 'include',
+    }))
+  })
 })
 
 describe('demo mode', () => {
