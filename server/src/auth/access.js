@@ -6,15 +6,15 @@
 //   - an unknown role or action      -> 403
 //
 // The difference from the browser copy: a student's team comes from the database (team_member),
-// never from the session cookie, which is written once at sign-in and can be out of date.
+// never from the signed session snapshot, which can be out of date.
 //
 // How a route uses this (see routes/teams.js and routes/team-data.js):
-//   router.use(requireSession(env))                      // 401 without a valid cookie
+//   router.use(requireSession(env))                      // 401 without a valid bearer token
 //   router.get('/teams', requireStaff, handler)          // 403 for students
 //   const access = await checkTeamAccess(db, request.session, { action: 'update' })
 //   if (!access.ok) return response.status(access.status).json({ error: access.error })
 //   // access.team is the team to work on; access.userId is the student's app_user.id (null for staff)
-import { getCookie, readSessionCookie, sessionCookieName } from './session.js'
+import { getCookie, readAccessToken, readSessionCookie, sessionCookieName } from './session.js'
 
 export const ROLES = Object.freeze(['student', 'ta', 'instructor'])
 export const STAFF_ROLES = Object.freeze(['ta', 'instructor'])
@@ -60,8 +60,10 @@ export const canWrite = (session, teamId, ownTeamId) =>
 
 // ---- Sessions ----
 
-// The signed-in session from the request's cookie, or null (missing, tampered or expired cookie)
+// The signed-in session from a bearer token (or legacy cookie), or null when invalid or expired
 export function readSession(request, secret) {
+  const accessTokenSession = readAccessToken(request, secret)
+  if (accessTokenSession) return accessTokenSession
   const token = getCookie(request, sessionCookieName())
   return token && secret ? readSessionCookie(token, secret) : null
 }
@@ -145,7 +147,7 @@ export async function checkTeamAccess(db, session, { action, teamId = null } = {
   return team ? { ok: true, team, userId: null } : deny(404, 'Team not found.')
 }
 
-// ---- Tokens never reach the browser (NFR3, T12) ----
+// ---- Private database fields never reach the browser (NFR3, T12) ----
 
 const SECRET_KEY = /token|secret|password|authorization|credential|invite_code|code_hash/i
 

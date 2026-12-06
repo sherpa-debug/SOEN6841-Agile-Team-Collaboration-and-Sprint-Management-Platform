@@ -17,7 +17,7 @@ function getClientOrigin() {
 
 app.use(cors({
   origin: getClientOrigin(),
-  credentials: true,
+  allowedHeaders: ['Content-Type', 'Authorization'],
 }))
 app.use(express.json({ limit: '1mb' }))
 

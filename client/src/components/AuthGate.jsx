@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { joinDemoTeam, normalizeInviteCode } from '../lib/auth.js'
 import { parseRepo, REPO_HELP } from '../lib/repo.js'
-import { apiRequest, apiUrl } from '../lib/api.js'
+import { apiRequest, apiUrl, clearAccessToken } from '../lib/api.js'
 
 export default function AuthGate({ session, onSessionChange, initialError = '', onDemo }) {
   const params = new URLSearchParams(window.location.search)
@@ -65,17 +65,13 @@ export default function AuthGate({ session, onSessionChange, initialError = '', 
     }
   }
 
-  async function handleSignOut() {
+  function handleSignOut() {
     if (session?.demo) {
       onSessionChange(null)
       return
     }
-    try {
-      await apiRequest('/api/auth/logout', { method: 'POST' })
-      onSessionChange(null)
-    } catch (requestError) {
-      setError(requestError.message)
-    }
+    clearAccessToken()
+    onSessionChange(null)
   }
 
   if (!session) {

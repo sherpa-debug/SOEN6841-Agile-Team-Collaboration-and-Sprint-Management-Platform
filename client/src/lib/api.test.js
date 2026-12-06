@@ -23,15 +23,61 @@ describe('apiRequest when no API is running', () => {
     await expect(apiRequest('/api/teams/join', { method: 'POST', body: {} })).rejects.toThrow('Invalid or expired invite code.')
   })
 
-  it('includes cookies for the cross-origin Render API', async () => {
+  it('omits cookies for the cross-origin Render API', async () => {
     const fetchMock = vi.fn(async () => reply('{"session":null}'))
     vi.stubGlobal('fetch', fetchMock)
 
     await apiRequest('/api/auth/session')
 
     expect(fetchMock).toHaveBeenCalledWith('/api/auth/session', expect.objectContaining({
-      credentials: 'include',
+      credentials: 'omit',
     }))
+  })
+
+  it('sends the stored bearer token and stores rotated access tokens', async () => {
+    const storage = new Map([['sp_token', 'previous-token']])
+    vi.stubGlobal('window', {
+      localStorage: {
+        getItem: (key) => storage.get(key) ?? null,
+        setItem: (key, value) => storage.set(key, value),
+        removeItem: (key) => storage.delete(key),
+      },
+    })
+    const fetchMock = vi.fn(async () => reply('{"session":{},"accessToken":"rotated-token"}'))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await apiRequest('/api/teams')
+
+    expect(fetchMock).toHaveBeenCalledWith('/api/teams', expect.objectContaining({
+      headers: { Authorization: 'Bearer previous-token' },
+      credentials: 'omit',
+    }))
+    expect(storage.get('sp_token')).toBe('rotated-token')
+  })
+
+  it('captures the OAuth fragment token and immediately removes it from the address', async () => {
+    vi.resetModules()
+    const storage = new Map()
+    const replaceState = vi.fn()
+    vi.stubGlobal('window', {
+      location: {
+        hash: '#token=oauth-token',
+        pathname: '/SOEN6841/',
+        search: '?invite=ABC',
+      },
+      history: { replaceState },
+      localStorage: {
+        getItem: (key) => storage.get(key) ?? null,
+        setItem: (key, value) => storage.set(key, value),
+        removeItem: (key) => storage.delete(key),
+      },
+    })
+    vi.stubGlobal('fetch', async () => reply('{"session":null}'))
+
+    await import('./api.js')
+
+    expect(storage.get('sp_token')).toBe('oauth-token')
+    expect(replaceState).toHaveBeenCalledWith(null, '', '/SOEN6841/?invite=ABC')
   })
 })
 

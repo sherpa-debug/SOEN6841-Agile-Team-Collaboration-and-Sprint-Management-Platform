@@ -4,10 +4,12 @@ import express from 'express'
 import { createAuthRouter } from '../src/routes/auth.js'
 import {
   createOAuthStateCookie,
+  createAccessToken,
   createSessionCookie,
   hashInviteCode,
   normalizeInviteCode,
   readOAuthStateCookie,
+  readAccessToken,
   readSessionCookie,
 } from '../src/auth/session.js'
 
@@ -43,6 +45,26 @@ test('OAuth state is signed and invitation codes normalize before hashing', () =
   assert.equal(normalizeInviteCode(' A1-B2_C3 '.repeat(8)), code.toUpperCase())
   assert.equal(hashInviteCode(code), hashInviteCode(code.toUpperCase()))
   assert.notEqual(hashInviteCode(code), code)
+})
+
+test('bearer access tokens carry signed user sessions and reject tampering', () => {
+  const session = {
+    uid: '11',
+    githubId: '42',
+    login: 'octocat',
+    role: 'student',
+    team: null,
+  }
+  const token = createAccessToken(session, secret)
+  const request = { headers: { authorization: `Bearer ${token}` } }
+
+  assert.deepEqual(readAccessToken(request, secret), {
+    ...session,
+    name: 'octocat',
+    avatarUrl: null,
+  })
+  assert.equal(readAccessToken({ headers: { authorization: `Bearer ${token}tampered` } }, secret), null)
+  assert.equal(readAccessToken(request, 'a-different-secret-with-more-than-32-characters'), null)
 })
 
 let server
@@ -107,6 +129,80 @@ test('OAuth uses the API callback and redirects back to the Pages base path', as
 
     const failedCallback = await fetch(`${configuredBaseUrl}/api/auth/callback?error=access_denied`, {
       redirect: 'manual',
+    })
+
+    test('OAuth callback returns a bearer token in the frontend fragment, not a session cookie', async () => {
+      const pool = {
+        async query(sql) {
+          if (sql.includes('WHERE github_id = $1')) return { rows: [], rowCount: 0 }
+          if (sql.includes('WHERE lower(github_login)')) return { rows: [], rowCount: 0 }
+          if (sql.includes('INSERT INTO app_user')) {
+            return { rows: [{ id: '11', role: 'student' }], rowCount: 1 }
+          }
+          throw new Error(`Unexpected query: ${sql}`)
+        },
+      }
+      const app = express()
+      app.use('/api', createAuthRouter({
+        pool,
+        env: {
+          SESSION_SECRET: secret,
+          OAUTH_CLIENT_ID: 'test-client-id',
+          OAUTH_CLIENT_SECRET: 'test-client-secret',
+          API_ORIGIN: 'https://sprintproof-api.onrender.com',
+          CLIENT_ORIGIN: 'https://sherpa-debug.github.io',
+        },
+        fetchImpl: async (url) => {
+          if (url === 'https://github.com/login/oauth/access_token') {
+            return { ok: true, json: async () => ({ access_token: 'github-access-token' }) }
+          }
+          if (url === 'https://api.github.com/user') {
+            return { ok: true, json: async () => ({ id: 42, login: 'octocat', name: 'Octocat' }) }
+          }
+          throw new Error(`Unexpected URL: ${url}`)
+        },
+      }))
+      const oauthServer = app.listen(0)
+      await new Promise((resolve) => oauthServer.once('listening', resolve))
+      const oauthBaseUrl = `http://127.0.0.1:${oauthServer.address().port}`
+
+      try {
+        const login = await fetch(`${oauthBaseUrl}/api/auth/github?returnTo=%2FSOEN6841%2F`, {
+          redirect: 'manual',
+        })
+        const state = new URL(login.headers.get('location')).searchParams.get('state')
+        const oauthCookie = login.headers.get('set-cookie').split(';', 1)[0]
+        const callback = await fetch(
+          `${oauthBaseUrl}/api/auth/callback?code=github-code&state=${encodeURIComponent(state)}`,
+          { headers: { Cookie: oauthCookie }, redirect: 'manual' },
+        )
+        const redirectUrl = new URL(callback.headers.get('location'))
+        const accessToken = new URLSearchParams(redirectUrl.hash.slice(1)).get('token')
+
+        assert.equal(callback.status, 302)
+        assert.equal(redirectUrl.origin, 'https://sherpa-debug.github.io')
+        assert.equal(redirectUrl.pathname, '/SOEN6841/')
+        assert.ok(accessToken)
+        assert.doesNotMatch(callback.headers.get('set-cookie'), /sprintproof_session=/)
+
+        const sessionResponse = await fetch(`${oauthBaseUrl}/api/auth/session`, {
+          headers: { Authorization: `Bearer ${accessToken}` },
+        })
+        assert.deepEqual(await sessionResponse.json(), {
+          session: {
+            githubId: '42',
+            login: 'octocat',
+            name: 'Octocat',
+            avatarUrl: null,
+            role: 'student',
+            team: null,
+          },
+        })
+      } finally {
+        await new Promise((resolve, reject) => {
+          oauthServer.close((error) => (error ? reject(error) : resolve()))
+        })
+      }
     })
     assert.equal(
       failedCallback.headers.get('location'),
