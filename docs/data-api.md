@@ -48,10 +48,14 @@ Ids may be numbers or strings (BIGINT): the client turns them into numbers. Send
 ## 2. All teams (TAs and instructors): `GET /api/teams`
 
 ```json
-{ "teams": [{ "id": 3, "name": "SprintProof Team" }, { "id": 4, "name": "Team Nova" }] }
+{ "teams": [{ "id": 3, "name": "SprintProof Team", "repo": "owner/name", "memberCount": 4 },
+            { "id": 4, "name": "Team Nova", "repo": null, "memberCount": 3 }] }
 ```
 
-Every team of the staff member's course; 403 for students. The All teams page then loads each team with
+Every team, sorted by name (the schema has one course and does not link staff to a course yet); 401
+without a session, 403 for students. Route: `server/src/routes/teams.js`. The role checks every route
+uses are in `server/src/auth/access.js` (`requireSession`, `requireStaff`, `checkTeamAccess`), with the
+same rules as `client/src/lib/access.js`; a student's team always comes from the database, not the cookie. The All teams page then loads each team with
 `GET /api/team-data?team=<id>` and shows its current sprint (`client/src/components/TeamsOverview.jsx`).
 
 ## 3. Changes

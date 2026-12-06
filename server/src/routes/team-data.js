@@ -1,9 +1,5 @@
 import { Router } from 'express'
-import {
-  getCookie,
-  readSessionCookie,
-  sessionCookieName,
-} from '../auth/session.js'
+import { checkTeamAccess, readSession } from '../auth/access.js'
 import { getDatabasePool } from '../database.js'
 
 const TASK_TYPES = new Set(['Requirements', 'Design', 'Implementation', 'Testing', 'Documentation'])
@@ -32,11 +28,6 @@ function isDay(value) {
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value
 }
 
-function sessionFrom(request, secret) {
-  const token = getCookie(request, sessionCookieName())
-  return token && secret ? readSessionCookie(token, secret) : null
-}
-
 async function transaction(pool, action) {
   const client = await pool.connect()
   try {
@@ -52,50 +43,22 @@ async function transaction(pool, action) {
   }
 }
 
-async function getStudentTeam(pool, session) {
-  const result = await pool.query(
-    `SELECT t.id, t.course_id, t.name, t.repo, u.id AS user_id
-     FROM app_user u
-     JOIN team_member tm ON tm.user_id = u.id
-     JOIN team t ON t.id = tm.team_id
-     WHERE u.github_id = $1
-     ORDER BY t.id
-     LIMIT 2`,
-    [session.githubId],
-  )
-  return result.rows[0] ?? null
-}
-
+// Role checks live in ../auth/access.js (NFR3, T7, T12): a student works on their own team only,
+// TAs and instructors read the team they name with ?team=<id> and get 403 on every change.
 async function getTeamForRequest(pool, request, session) {
-  if (session.role === 'student') {
-    const team = await getStudentTeam(pool, session)
-    if (!team) return { error: [403, 'Join a team before accessing team data.'] }
-    if (request.query.team != null && String(team.id) !== String(request.query.team)) {
-      return { error: [403, 'You can only access your own team.'] }
-    }
-    return { team, userId: team.user_id }
-  }
-  if (!validId(request.query.team)) return { error: [400, 'Choose a team to view.'] }
-  const result = await pool.query(
-    'SELECT id, course_id, name, repo FROM team WHERE id = $1',
-    [idValue(request.query.team)],
-  )
-  return result.rowCount
-    ? { team: result.rows[0], userId: null }
-    : { error: [404, 'Team not found.'] }
+  const access = await checkTeamAccess(pool, session, { action: 'read', teamId: request.query.team })
+  return access.ok
+    ? { team: access.team, userId: access.userId }
+    : { error: [access.status, access.error] }
 }
 
-async function requireStudentTeam(pool, request, response, session) {
-  if (session.role !== 'student') {
-    sendError(response, 403, 'Staff accounts have read-only access.')
+async function requireStudentTeam(pool, request, response, session, action = 'update') {
+  const access = await checkTeamAccess(pool, session, { action })
+  if (!access.ok) {
+    sendError(response, access.status, access.error)
     return null
   }
-  const team = await getStudentTeam(pool, session)
-  if (!team) {
-    sendError(response, 403, 'Join a team before changing team data.')
-    return null
-  }
-  return team
+  return { ...access.team, user_id: access.userId }
 }
 
 const taskSelect = `
@@ -215,13 +178,13 @@ export function createTeamDataRouter({ pool, env = process.env } = {}) {
   router.use((request, response, next) => {
     const path = request.path
     const method = request.method
-    const protectedRoute = (method === 'GET' && ['/team-data', '/teams'].includes(path))
+    const protectedRoute = (method === 'GET' && path === '/team-data')
       || (method === 'PATCH' && (path === '/teams/current' || /^\/tasks\/[^/]+$/.test(path)))
       || (method === 'POST' && ['/sprints', '/tasks', '/ai-log'].includes(path))
       || (method === 'PUT' && ['/criteria', '/checkins'].includes(path))
       || (method === 'DELETE' && /^\/ai-log\/[^/]+$/.test(path))
     if (!protectedRoute) return next()
-    const session = sessionFrom(request, env.SESSION_SECRET)
+    const session = readSession(request, env.SESSION_SECRET)
     if (!session) return sendError(response, 401, 'Sign in with GitHub to access team data.')
     request.session = session
     return next()
@@ -295,19 +258,7 @@ export function createTeamDataRouter({ pool, env = process.env } = {}) {
     }
   })
 
-  router.get('/teams', async (request, response, next) => {
-    if (!['ta', 'instructor'].includes(request.session.role)) {
-      return sendError(response, 403, 'Only teaching staff can view all teams.')
-    }
-    try {
-      const result = await database().query(
-        'SELECT id, name, repo FROM team ORDER BY name, id',
-      )
-      return response.json({ teams: result.rows })
-    } catch (error) {
-      return next(error)
-    }
-  })
+  // GET /teams (all teams, staff only) is in ./teams.js
 
   router.patch('/teams/current', async (request, response, next) => {
     try {
@@ -328,7 +279,7 @@ export function createTeamDataRouter({ pool, env = process.env } = {}) {
   router.post('/sprints', async (request, response, next) => {
     try {
       const db = database()
-      const team = await requireStudentTeam(db, request, response, request.session)
+      const team = await requireStudentTeam(db, request, response, request.session, 'create')
       if (!team) return undefined
       const { start, end } = request.body ?? {}
       if (!isDay(start) || !isDay(end)) return sendError(response, 400, 'Choose valid sprint start and end dates.')
@@ -359,7 +310,7 @@ export function createTeamDataRouter({ pool, env = process.env } = {}) {
   router.post('/tasks', async (request, response, next) => {
     try {
       const db = database()
-      const team = await requireStudentTeam(db, request, response, request.session)
+      const team = await requireStudentTeam(db, request, response, request.session, 'create')
       if (!team) return undefined
       const parsed = normalizeTaskInput(request.body)
       if (parsed.error) return sendError(response, 400, parsed.error)
@@ -491,7 +442,7 @@ export function createTeamDataRouter({ pool, env = process.env } = {}) {
   router.post('/ai-log', async (request, response, next) => {
     try {
       const db = database()
-      const team = await requireStudentTeam(db, request, response, request.session)
+      const team = await requireStudentTeam(db, request, response, request.session, 'create')
       if (!team) return undefined
       const { taskKey, tool, purpose, verified = false, check = '' } = request.body ?? {}
       if (typeof taskKey !== 'string' || !taskKey || typeof tool !== 'string' || !tool.trim()
@@ -522,7 +473,7 @@ export function createTeamDataRouter({ pool, env = process.env } = {}) {
   router.delete('/ai-log/:id', async (request, response, next) => {
     try {
       const db = database()
-      const team = await requireStudentTeam(db, request, response, request.session)
+      const team = await requireStudentTeam(db, request, response, request.session, 'delete')
       if (!team) return undefined
       if (!validId(request.params.id)) return sendError(response, 400, 'Choose a valid AI log entry.')
       const result = await db.query(
